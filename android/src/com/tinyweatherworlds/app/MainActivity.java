@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{FINE, COARSE}, 1);
             }
         });
-        web.loadUrl(HOME);
+        String at = getIntent().getStringExtra("place"); web.loadUrl(at == null ? HOME : HOME + "?place=" + Uri.encode(at));
     }
 
     boolean isNight() { return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }
@@ -89,6 +89,12 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.tinyBack ? tinyBack() : false", new ValueCallback<String>() {
             @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); }
         });
+    }
+
+    /** A widget was tapped while the app was already open. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i); String at = i.getStringExtra("place");
+        if (at != null) web.evaluateJavascript("window.skyOpen && skyOpen(" + JSONObject.quote(at) + ")", null);
     }
 
     @Override protected void onPause() { super.onPause(); web.onPause(); }
@@ -118,6 +124,14 @@ public class MainActivity extends Activity {
                 }
             }).start();
         }
+        /** Places, units and theme for the home screen widget. */
+        @JavascriptInterface public void widgetState(String json) { try { SkyWidget.setState(MainActivity.this, json); } catch (Exception e) { android.util.Log.w("SkyWidget", e); } }
+        /** A picture of a place's island by day, at dusk or by night. */
+        @JavascriptInterface public boolean widgetPicture(String key, String when, String data) { try { SkyWidget.setPicture(MainActivity.this, key, when, data); return true; } catch (Exception e) { return false; } }
+        /** The places that widgets show, one per line. */
+        @JavascriptInterface public String widgetKeys() { StringBuilder b = new StringBuilder(); for (String k : SkyWidget.shown(MainActivity.this)) b.append(k).append('\n'); return b.toString(); }
+        /** Asks the home screen to add a widget for a place. */
+        @JavascriptInterface public boolean addWidget(String key) { return SkyWidget.pin(MainActivity.this, key); }
         String q(String s) { return JSONObject.quote(s == null ? "" : s); }
         @JavascriptInterface public void set(final int top, final int bottom, final boolean lightTop, final boolean lightBottom) {
             runOnUiThread(new Runnable() {

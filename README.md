@@ -15,6 +15,7 @@ Created and published by **Sudheer Mallula** ([@mallula](https://github.com/mall
 ## Features
 
 - Opens on your current location, with search for any other city or town
+- Home screen widget with the live weather over the same island: open the menu, then **Home screen widget**
 - Real streets, building outlines, water and parks around each place, with hills in their true direction
 - Drag through the day, step through the week, or check the wind
 - Rain, snow, fog, dust, thunderstorms, rainbows, seasons and the real moon phase
@@ -63,13 +64,13 @@ Without them, the APK gets a test signature and publishing is refused. In a fork
 | `web/js/worlds.js` | 3D building blocks, weather effects and stand-in islands |
 | `web/js/map.js` | Reads map tiles and builds the real place |
 | `web/js/app.js` | Live data, screens, clouds, camera and controls |
-| `android/` | Small Android app that shows the page and handles location |
+| `android/` | Small Android app that shows the page, handles location and draws the home screen widget |
 | `build.py` | Packs `web/` into one page |
 | `build.sh` | Builds and signs the APK |
 
 ## Privacy
 
-To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. The phone's own geocoder looks up the area name. Saved places stay on the phone.
+To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. The phone's own geocoder looks up the area name. A widget asks Open-Meteo for its place's weather about every half hour. Saved places stay on the phone.
 
 ## Credits
 

@@ -12,7 +12,7 @@ const PLACES = (store.places?.length ? store.places : START).map(p => ({ ...p, l
 const keyOf = p => p.me ? 'me' : p.lat.toFixed(2) + ',' + p.lon.toFixed(2);
 function save() {
   store.places = PLACES.map(({ name, sub, lat, lon, cc, pop, kind, f, at, me, area }) => ({ name, sub, lat, lon, cc, pop, kind, f, at, me, area }));
-  try { localStorage.tinyLive = JSON.stringify(store); } catch { }
+  try { localStorage.tinyLive = JSON.stringify(store); } catch { } tellWidget();
 }
 async function get(url, q, signal) {
   const c = new AbortController(), id = setTimeout(() => c.abort(), 15000); signal?.addEventListener('abort', () => c.abort());
@@ -262,7 +262,7 @@ async function here(lat, lon) {
 function locate(asked) {
   const fail = e => { if (e?.code === 1) { if (asked || !store.denied) note('Location is turned off for this app. Allow it in settings, or search for your city.'); store.denied = true; save(); } else note('Could not find your location. Check that location is on, or search for your city.'); };
   if (!navigator.geolocation || !isSecureContext) { if (asked) note('Location needs an https address. Search for your city instead.'); return; }
-  const start = view, ok = async g => { $('toast').hidden = true; store.denied = false; const p = await here(+g.coords.latitude.toFixed(4), +g.coords.longitude.toFixed(4)); if (asked || (start === 'places' && view === 'places' && !$('q').value)) show('world', p); else save(); };
+  const start = view, ok = async g => { $('toast').hidden = true; store.denied = false; const p = await here(+g.coords.latitude.toFixed(4), +g.coords.longitude.toFixed(4)); if (asked || (start === 'places' && view === 'places' && !$('q').value && $('menu').hidden)) show('world', p); else save(); };
   if (asked || (!PLACES.some(p => p.me) && !store.denied)) note('Finding your location');
   navigator.geolocation.getCurrentPosition(ok, e => e.code === 1 ? fail(e) : navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy: true, timeout: 20000, maximumAge: 36e5 }), { timeout: 10000, maximumAge: 6e5 });
 }
@@ -279,6 +279,7 @@ let openAt = -9;
 // Clouds keep their size and drift along level lanes. The part over a building is see-through; near the forecast text a cloud fades out.
 // In a card they stay left of the remove button.
 function clouds(W, w, t, box, need, age, az) {
+  if (w.still) { W.clouds.forEach(c => { c.visible = false; }); return; } // the widget draws its own
   camera.updateMatrixWorld(); const sw = innerWidth, sh = innerHeight, ppu = sh / need, v = new THREE.Vector3(), who = box.main ? 'm' : 'c';
   // drift is added up step by step, so a change of wind changes the speed and never makes a cloud jump
   W.drift = (W.drift || 0) + Math.min(.1, Math.max(0, t - (W.driftAt ?? t))) * (.004 + Math.min(1, w.wind / 60) * .016); W.driftAt = t;
@@ -312,7 +313,7 @@ function* warm(w) { // hands the city to the graphics chip piece by piece, off s
   for (const a of big) { shot([a]); yield; } for (let i = 0; i < rest.length; i += 14) { shot(rest.slice(i, i + 14)); yield; } all.forEach(a => { a[0].visible = a[1]; }); scene.remove(w.g); yield;
 }
 function work(ms) { // true when there was something to do
-  const list = [...new Set(view === 'world' ? [cur, ...PLACES] : PLACES)], end = performance.now() + ms;
+  const list = [...new Set([picFor, ...(view === 'world' ? [cur] : []), ...PLACES])].filter(Boolean), end = performance.now() + ms;
   for (const p of list) if (p.map && p.f && p.mapBusy === wKey(p) && !jobs[wKey(p)]) { jobs[wKey(p)] = { p, it: make(p, p.map) }; p.map = null; }
   for (const id in jobs) if (wKey(jobs[id].p) !== id || (!list.includes(jobs[id].p) && jobs[id].p !== cur)) { if (jobs[id].p.mapBusy === id) jobs[id].p.mapBusy = null; delete jobs[id]; } // moved or removed meanwhile
   const p = list.find(p => jobs[wKey(p)]); if (!p) return false; const id = wKey(p), j = jobs[id];
@@ -353,7 +354,7 @@ function render(p, w, t, box) {
   clouds(W, w, t, box, need, age, az); W.fx(t, w, l, az, flash); ren.clearDepth(); ren.render(scene, camera);
 }
 // Stars keep to open sky: none behind the text, none below the middle of the island.
-const STARS = [...Array(64)].map((_, i) => ({ x: (i * 7919 % 97) / 97, y: (i * 104729 % 89) / 89 * .5, a: .4 + (i % 5) * .12, r: .7 + i % 3 * .4 })); let starKey = '';
+const STARS = [...Array(64)].map((_, i) => ({ x: Math.abs(Math.sin(i * 12.9898 + 1) * 43758.5453) % 1, y: Math.abs(Math.sin(i * 78.233 + 2) * 12543.678) % 1 * .5, a: .4 + (i % 5) * .12, r: .7 + i % 3 * .4 })); let starKey = '';
 function starry() {
   const k = [innerWidth, innerHeight, $('name').textContent, $('say').textContent, mode].join(); if (k === starKey || moving || $('world').classList.contains('enter')) return; starKey = k;
   const g = document.createRange(), wide = i => { g.selectNodeContents($(i)); return g.getBoundingClientRect(); }, no = [wide('back'), wide('name'), wide('temp'), wide('say'), ...(mode === 'wind' ? [$('dial').getBoundingClientRect()] : [])], m = mainBox(), low = m.top + m.height * .4;
@@ -375,6 +376,37 @@ function paintSky(w) {
   const dk = night || lum(m3(s[0], s[1], .15)) < .24; if (dk !== dark) { dark = dk; $('world').classList.toggle('dk', dk); } $('panel').classList.toggle('low', lum(m3(s[1], b, .6)) < .28);
 }
 
+
+// ---------- home screen widget: the phone draws it, this page supplies the places and pictures of their islands ----------
+const PHONE = window.AndroidBars?.addWidget ? AndroidBars : null; let told = '', picAt = 0, picJob = null, picFor = null;
+function tellWidget() {
+  if (!PHONE) return; const s = JSON.stringify({ theme: store.theme || 'phone', f: !!store.f, places: PLACES.map(p => ({ key: keyOf(p), name: p.name, lat: p.lat, lon: p.lon, kind: p.kind || 'city' })) });
+  if (s !== told) { told = s; PHONE.widgetState(s); }
+}
+const picSig = p => ['2', wKey(p), Math.max(0, ...(p.f?.dep || [0])) >= 1 ? 'snow' : ''].join(), LIGHTS = { day: 12, dusk: 17.6, night: 0 };
+function pictures() { // one picture per frame, only while nothing moves
+  if (!PHONE) return;
+  if (!picJob) {
+    if (clock < picAt) return; picAt = clock + (picFor ? .2 : 3); const keys = ['me', ...PHONE.widgetKeys().split('\n')], p = [picFor, ...PLACES].find(p => p && (p === picFor || keys.includes(keyOf(p))) && p.f && worlds[wKey(p)] && store.pics?.[keyOf(p)] !== picSig(p)); if (!p) return;
+    picJob = { p, sig: picSig(p), left: Object.keys(LIGHTS).flatMap(k => picSig(p).endsWith('snow') ? [k, k + 'snow'] : [k]), saved: 0 }; picJob.all = picJob.left.length; return;
+  }
+  const j = picJob, when = j.left.shift(); if (!when) { if (j.saved === j.all) { (store.pics ??= {})[keyOf(j.p)] = j.sig; save(); picJob = null; } else if (clock > (j.end ??= clock + 6)) picJob = null; return; }
+  const W = worlds[wKey(j.p)]; if (!W) { picJob = null; return; }
+  const w = 300, h = 270, pr = ren.getPixelRatio(), c = document.createElement('canvas'), born = W.born; c.width = 600; c.height = 540; W.born = -9; ren.setScissorTest(true); ren.setScissor(0, innerHeight - h, w, h); ren.clear();
+  render(j.p, { ...wx(j.p, nowH(j.p)), sh: LIGHTS[when.replace('snow', '')], rain: 0, snow: 0, dust: 0, fog: 0, storm: false, wind: 8, gust: 0, cloud: 0, wet: 0, depth: when.endsWith('snow') ? 8 : 0, still: true }, clock, { left: 0, width: w, top: -h * .02, height: h, tall: 11.2 });
+  ren.setScissorTest(false); W.born = born; c.getContext('2d').drawImage(ren.domElement, 0, 0, Math.round(w * pr), Math.round(h * pr), 0, 0, 600, 540);
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 600, 0), v = x.createLinearGradient(0, 480, 0, 540); [[0, 0], [.07, 1], [.93, 1], [1, 0]].forEach(([k, a]) => g.addColorStop(k, `rgba(0,0,0,${a})`)); v.addColorStop(0, '#000'); v.addColorStop(1, 'rgba(0,0,0,0)');
+  x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, 600, 540); x.fillStyle = v; x.fillRect(0, 0, 600, 540); // the island's soft shadow ends without an edge
+  c.toBlob(b => { const r = new FileReader(); r.onload = () => { if (PHONE.widgetPicture(keyOf(j.p), when, r.result.split(',')[1])) j.saved++; }; r.readAsDataURL(b); }, 'image/webp', .88);
+}
+async function addWidget(p) { // the pictures come first, so the widget looks right from its first moment
+  menu(false); save(); tellWidget(); picFor = p; picAt = 0; const ok = () => store.pics?.[keyOf(p)] === picSig(p);
+  if (!ok()) { note(`Getting ${p.name} ready for your home screen`); if (!p.f) load(p); wantMap(p); for (let i = 0; i < 60 && !ok() && !p.mapErr; i++) await rest(200); }
+  picFor = null; $('toast').hidden = true; const how = 'Touch and hold your home screen, choose Widgets, then SkyCast.';
+  if (!PHONE.addWidget(keyOf(p))) return note(how); await rest(1500); if (document.hasFocus() && !document.hidden) note(`Nothing appeared? ${how}`);
+}
+function widgetList() { $('wList').replaceChildren(...PLACES.map(p => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); n.textContent = p.name; s.textContent = p.me ? 'Your location' : p.sub; b.append(n, s); b.onclick = () => addWidget(p); return b; })); $('wNone').hidden = PLACES.length > 0; }
+window.skyOpen = k => { if (moving) { setTimeout(skyOpen, 500, k); return; } const p = PLACES.find(p => keyOf(p) === k); menu(false); look(false); $('q').value = ''; results(null); if (p) { show('world', p); if (!playingIntro) arrive(); } };
 
 function step(dt) {
   clock += dt;
@@ -398,7 +430,7 @@ function drawCard(p, d) { // drawn in the corner of the hidden 3D canvas, then c
   ren.setScissorTest(true); ren.setScissor(0, innerHeight - h, w, h); ren.clear(); render(p, wx(p, nowH(p)), clock, cardBox(w, h)); ren.setScissorTest(false);
   if (c.width !== a || c.height !== b) { c.width = a; c.height = b; } const x = c.getContext('2d'); x.clearRect(0, 0, a, b); x.drawImage(ren.domElement, 0, 0, a, b, 0, 0, a, b); c.drawn = true;
 }
-function loop(t) { const dt = Math.min(.06, (t - T0) / 1000 || 0); T0 = t; if (!window.__hold && !playingIntro) { step(dt); if (!moving && !drag && performance.now() > quiet) { ahead(); work(clamp(dt * 1000 * (view === 'world' && worlds[wKey(cur)] ? .3 : .7), 4, 14)); } paint(); } requestAnimationFrame(loop); }
+function loop(t) { const dt = Math.min(.06, (t - T0) / 1000 || 0); T0 = t; if (!window.__hold && !playingIntro) { step(dt); if (!moving && !drag && performance.now() > quiet) { ahead(); pictures(); work(clamp(dt * 1000 * (view === 'world' && worlds[wKey(cur)] ? .3 : .7), 4, 14)); } paint(); } requestAnimationFrame(loop); }
 
 // ---------- controls ----------
 const free = () => { cur.live = false; glide = null; if (playing) setPlay(0); }, fly = (b, now) => { if (playing) setPlay(0); cur.live = false; if (calm) { cur.H = b; cur.live = !!now; } else glide = { a: cur.H, b, k: 0, now, s: .9 + Math.min(2.2, Math.abs(b - cur.H) / 40) }; };
@@ -406,9 +438,10 @@ $('mode').onclick = e => { e.stopPropagation(); look($('look').hidden); }; docum
 // ---------- menu ----------
 function menu(open) {
   hush(420); // the panel slides alone
-  const m = $('menu'); if (open) { m.classList.remove('shut'); m.hidden = false; $('menuX').focus({ preventScroll: true }); return; }
+  const m = $('menu'); if (open) { widgetList(); m.classList.remove('shut'); m.hidden = false; $('menuX').focus({ preventScroll: true }); return; }
   if (m.hidden) return; m.classList.add('shut'); setTimeout(() => { m.hidden = true; $('burger').focus({ preventScroll: true }); }, calm ? 0 : 230);
 }
+document.querySelectorAll('#menu details').forEach(d => d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('#menu details').forEach(e => { if (e !== d) e.open = false; }); })); // older phones do not close the others by themselves
 $('burger').onclick = () => menu(true); $('menuX').onclick = document.querySelector('#menu .scrim').onclick = () => menu(false);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 $('back').onclick = leave; $('retry').onclick = () => load(cur); $('again').onclick = () => { PLACES.forEach(p => { if (p.err) load(p); }); cards(); };
@@ -433,7 +466,8 @@ let barKey = ''; function bars(v = view) { // tint Android's status and navigati
   let s; if (playingIntro) { const q = intro.classList.contains('nite'); s = q ? [[13, 23, 64], [16, 47, 59]] : [[20, 36, 94], [63, 138, 53]]; } /* fixed colours: recolouring the bars makes the scene stutter */ else if (v === 'world') { const q = wx(cur, cur.H); s = [shade(sky(cur, q))[0], horizon(cur, q)]; } else { const c = getComputedStyle($('places')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number); s = [c, c]; }
   const n = s.map(c => c.reduce((a, v) => a * 256 + Math.round(v), 0)), k = n.join(); if (k === barKey) return; barKey = k; window.AndroidBars?.set(n[0], n[1], lum(s[0]) > .24, lum(s[1]) > .24);
 } setInterval(() => { if (!moving) bars(); }, 120);
-const first = PLACES.find(p => p.me) || (store.denied && PLACES.find(p => keyOf(p) === store.last)); first ? show('world', first) : show('places');
+$('wBox').hidden = !PHONE; tellWidget(); const asked1 = new URLSearchParams(location.search).get('place');
+const first = PLACES.find(p => keyOf(p) === asked1) || PLACES.find(p => p.me) || (store.denied && PLACES.find(p => keyOf(p) === store.last)); first ? show('world', first) : show('places');
 refresh();
 // ---------- opening scene: ends once the first island is ready, or after a short wait; a tap skips it ----------
 // The city is worked out in small slices while the scene plays, the 3D engine starts once the last letter has landed, and

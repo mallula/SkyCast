@@ -218,10 +218,10 @@ function details(w, o, kind) {
   let show = 0, on = 0, was = false;
   w.fx = (t, x, l, az, flash) => {
     amount(rip, x.rain * .95); amount(lv, x.depth > 3 ? 0 : clamp01((x.gust - 26) / 34) * (1 - x.fog)); rip.material.uniforms.c1.value.set(l.day > .5 ? '#f2f9ff' : '#9fb8ff');
-    amount(fly, l.day < .25 && x.t > 15 && x.wind < 16 && x.rain < .05 && kind !== 'desert' && kind !== 'city' ? 1 : 0);
+    amount(fly, !x.still && l.day < .25 && x.t > 15 && x.wind < 16 && x.rain < .05 && kind !== 'desert' && kind !== 'city' ? 1 : 0);
     const a = l.e > .08 && x.rain < .25 && x.wet > .22 && x.cloud < .8 ? clamp01((x.wet - .2) / .3) * clamp01((.85 - x.cloud) / .3) * .8 : 0; bow.visible = a > .02; bow.material.uniforms.a.value = a; hub.rotation.y = az;
     if (flash > .9 && !was) on = Math.floor(Math.random() * 3); was = flash > .9; bolts.forEach((b, i) => { b.visible = i === on && flash > .25; b.material.opacity = Math.min(1, flash * 1.4); });
-    const fair = l.day > .5 && x.rain < .05 && x.snow < .05 && x.dust < .2 && !x.fog;
+    const fair = !x.still && l.day > .5 && x.rain < .05 && x.snow < .05 && x.dust < .2 && !x.fog;
     birds.forEach((m, i) => { m.visible = fair && x.wind < 38; const k = t * .22 - i * .1 - (i % 2) * .05, r = 3.6 + (i % 3) * .28; m.position.set(Math.cos(k) * r, 5 + (i % 2) * .22 + Math.sin(t * .4) * .3, Math.sin(k) * r); m.rotation.y = -k; m.scale.set(.7, .15 + Math.sin(t * 7 + i * 1.3) * .95, .7); });
     if (bal) { show = fair && x.gust < 30 && x.cloud < .65 ? 1 : 0; bal.visible = !!show; const k = t * .035 + 5.4; bal.position.set(Math.cos(k) * 3.9, 5.1 + Math.sin(t * .3) * .25, Math.sin(k) * 3.9); }
   };

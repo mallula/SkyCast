@@ -14,9 +14,10 @@ OUT=$(mktemp -d)
 
 python3 build.py
 mkdir -p "$OUT/classes" "$OUT/stub"
-aapt package -f -M android/AndroidManifest.xml -S android/res -A android/assets -I "$JAR" -0 arsc -F "$OUT/a.apk"
+mkdir -p "$OUT/gen"
+aapt package -f -m -J "$OUT/gen" -M android/AndroidManifest.xml -S android/res -A android/assets -I "$JAR" -0 arsc -F "$OUT/a.apk"
 javac -nowarn --release 8 -d "$OUT/stub" android/stub/*.java   # newer Android class, needed only to compile
-javac -nowarn --release 8 -cp "$JAR:$OUT/stub" -d "$OUT/classes" $(find android/src -name '*.java')
+javac -nowarn --release 8 -cp "$JAR:$OUT/stub" -d "$OUT/classes" $(find android/src "$OUT/gen" -name '*.java')
 dalvik-exchange --dex --min-sdk-version=24 --output="$OUT/classes.dex" "$OUT/classes"
 (cd "$OUT" && aapt add a.apk classes.dex > /dev/null)
 if [ ! -f "$KEYSTORE" ]; then
