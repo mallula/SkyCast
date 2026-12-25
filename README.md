@@ -44,6 +44,17 @@ KEYSTORE=/path/to/key.jks KEYSTORE_PASS=your-password ./build.sh
 
 Keep that key out of the repository. Android accepts an update only if it is signed with the same key as the installed app.
 
+### Build on GitHub
+
+The [Build APK](.github/workflows/build-apk.yml) workflow builds the app after every change to it. To start it by hand, open **Actions**, **Build APK**, **Run workflow**. The APK is attached to the finished run; tick **publish**, or push a tag such as `v1.13`, to also put it on the Releases page.
+
+To sign with your own key, add two repository secrets under **Settings**, **Secrets and variables**, **Actions**:
+
+- `KEYSTORE_BASE64`: the output of `base64 -w0 key.jks`
+- `KEYSTORE_PASS`: the key's password
+
+Without them, the APK gets a test signature and publishing is refused. In a fork, also change `SIGNER` in the workflow to your own certificate's SHA-256.
+
 ## Code
 
 | Path | What it does |

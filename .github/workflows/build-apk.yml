@@ -1,0 +1,108 @@
+name: Build APK
+
+# Every change to the app builds an APK, attached to the run as a download.
+# A version tag (v1.12), or "Run workflow" with "publish" ticked, also puts skycast.apk on the Releases page.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['web/**', 'android/**', 'build.py', 'build.sh', '.github/workflows/build-apk.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Also publish a release with the APK
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish == true }}
+  # SHA-256 of the public certificate that signs SkyCast. Phones refuse updates signed by anything else.
+  SIGNER: 87cc2f2963ff5e7d9aa1070ff0284f711a64e592cc8cb60ff8366f703a3209df
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      publish: ${{ steps.info.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version
+        id: info
+        run: |
+          version=$(grep -oP 'android:versionName="\K[^"]+' android/AndroidManifest.xml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in android/AndroidManifest.xml"; exit 1
+          fi
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends aapt apksigner zipalign dalvik-exchange libandroid-23-java android-sdk-platform-23 default-jdk-headless python3
+
+      - name: Build and sign
+        id: build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASS" ]]; then
+            (umask 077; tr -d '[:space:]' <<< "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/key.jks")
+            KEYSTORE="$RUNNER_TEMP/key.jks" ./build.sh
+            echo "suffix=" >> "$GITHUB_OUTPUT"
+          elif [[ "$PUBLISH" == true ]]; then
+            echo "::error::Releases need the signing key. Add the KEYSTORE_BASE64 and KEYSTORE_PASS secrets (see README)."; exit 1
+          else
+            echo "::warning::No signing key in the repository secrets, so this APK has a test signature and cannot update an installed SkyCast."
+            unset KEYSTORE_PASS; ./build.sh
+            echo "suffix=-test-signed" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the APK
+        env:
+          SUFFIX: ${{ steps.build.outputs.suffix }}
+        run: |
+          zipalign -c 4 skycast.apk
+          signer=$(apksigner verify --print-certs skycast.apk | grep -oP 'SHA-256 digest: \K\w+' | head -1)
+          if [[ -z "$SUFFIX" && "$signer" != "$SIGNER" ]]; then
+            echo "::error::Signed with a different key ($signer), so phones would refuse the update."; exit 1
+          fi
+          aapt dump badging skycast.apk | sed -n 1p | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.jks"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: skycast-${{ steps.info.outputs.version }}${{ steps.build.outputs.suffix }}
+          path: skycast.apk
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Publish the release
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name "skycast-$VERSION" --dir out
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists. Raise versionCode and versionName in android/AndroidManifest.xml first."; exit 1
+          fi
+          gh release create "v$VERSION" out/skycast.apk --target "$GITHUB_SHA" --title "SkyCast $VERSION" --generate-notes
