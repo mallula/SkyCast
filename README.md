@@ -58,7 +58,7 @@ Keep that key out of the repository. Android accepts an update only if it is sig
 
 ## Privacy
 
-To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. The phone's own geocoder looks up the town name. Saved places stay on the phone.
+To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. The phone's own geocoder looks up the area name. Saved places stay on the phone.
 
 ## Credits
 
