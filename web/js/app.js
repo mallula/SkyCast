@@ -11,7 +11,7 @@ let store = {}; try { store = JSON.parse(localStorage.tinyLive || '{}'); } catch
 const PLACES = (store.places?.length ? store.places : START).map(p => ({ ...p, live: true, ...(store.v === 2 ? {} : { kind: null, at: 0 }) })); store.v = 2; // islands used to be picked by hand
 const keyOf = p => p.me ? 'me' : p.lat.toFixed(2) + ',' + p.lon.toFixed(2);
 function save() {
-  store.places = PLACES.map(({ name, sub, lat, lon, cc, pop, kind, f, at, me }) => ({ name, sub, lat, lon, cc, pop, kind, f, at, me }));
+  store.places = PLACES.map(({ name, sub, lat, lon, cc, pop, kind, f, at, me, area }) => ({ name, sub, lat, lon, cc, pop, kind, f, at, me, area }));
   try { localStorage.tinyLive = JSON.stringify(store); } catch { }
 }
 async function get(url, q, signal) {
@@ -49,13 +49,14 @@ async function kept(key, make) { // map data hardly changes, so it is kept on th
   const b = await make(); if (b.byteLength) try { await c?.put('https://map.local/' + key, new Response(b, { headers: { 'x-at': String(Date.now()) } })); } catch { } return b;
 }
 async function bytes(u) { const c = new AbortController(), id = setTimeout(() => c.abort(), 20000); try { const r = await fetch(u, { signal: c.signal }); if (r.status === 404 || r.status === 204) return new ArrayBuffer(0); if (!r.ok) throw Error('HTTP ' + r.status); return await r.arrayBuffer(); } finally { clearTimeout(id); } }
+let queue = Promise.resolve(); const turnOf = () => queue = queue.then(async () => { do await new Promise(r => setTimeout(r, 24)); while (moving || performance.now() < quiet); }); // one tile is read at a time, never during a transition
 async function getMap(p) {
   const n = 16384, X = (p.lon + 180) / 360 * n, s = p.lat * Math.PI / 180, Y = (1 - Math.asinh(Math.tan(s)) / Math.PI) / 2 * n, mpt = 40075016.686 * Math.cos(s) / n, k = 620 / mpt, want = [];
   for (let x = Math.floor(X - k); x <= Math.floor(X + k); x++) for (let y = Math.floor(Y - k); y <= Math.floor(Y + k); y++) want.push([x, y]);
   const url = async (x, y) => { tileUrl ??= get(API.map, {}).then(j => j.tiles[0]).catch(e => { tileUrl = null; throw e; }); return (await tileUrl).replace('{z}', 14).replace('{x}', ((x % n) + n) % n).replace('{y}', y); };
   const la = [], lo = [], mLat = 111320, mLon = 111320 * Math.cos(s), pt = (e, no) => { la.push((p.lat + no / mLat).toFixed(4)); lo.push((p.lon + e / mLon).toFixed(4)); };
   for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) pt((i - 3) * 250, (3 - j) * 250); for (const r of [2500, 6000, 12000]) for (let d = 0; d < 16; d++) pt(Math.sin(d * Math.PI / 8) * r, Math.cos(d * Math.PI / 8) * r);
-  const [tiles, ele] = await Promise.all([Promise.all(want.map(async ([x, y]) => ({ x, y, layers: window.WORLDS.mvt(await kept(`t${x}_${y}`, async () => bytes(await url(x, y)))) }))),
+  const [tiles, ele] = await Promise.all([Promise.all(want.map(async ([x, y]) => { const b = await kept(`t${x}_${y}`, async () => bytes(await url(x, y))); await turnOf(); return { x, y, layers: window.WORLDS.mvt(b) }; })),
     kept(`e${la[24]}_${lo[24]}`, () => bytes(API.ele + `?latitude=${la}&longitude=${lo}`)).then(b => JSON.parse(new TextDecoder().decode(b)).elevation.map(v => v || 0)).catch(() => Array(97).fill(0))]);
   return { tiles, X, Y, mpt, local: ele.slice(0, 49), ring: ele.slice(49), e0: ele[24] };
 }
@@ -170,27 +171,40 @@ function ui(w) {
 function setMode(m) {
   mode = m; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); $('week').hidden = m !== 'week'; $('rib').hidden = m === 'week'; $('dial').toggleAttribute('hidden', m !== 'wind'); $('temp').setAttribute('aria-label', (m === 'wind' ? 'Wind speed' : 'Temperature') + ', tap to switch units'); if (m === 'week') buildWeek(); bigKey = ribKey = ''; setPlay(0);
 }
-// Opening a place: its card grows into the sky, the camera swoops in and the city rises. Going back folds it into the card again.
-const EASE = 'cubic-bezier(.3,.75,.2,1)'; let moving = false;
-const hole = r => `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 28px)`;
-function wash(p) { const w = wx(p, nowH(p)), s = shade(sky(p, w)); $('wash').style.background = `linear-gradient(${css(s[0])},${css(s[1])} 60%,${css(horizon(p, w))})`; $('wash').hidden = false; return $('wash'); }
-function arrive() { openAt = clock; if (calm) return; const w = $('world'); w.classList.remove('enter'); void w.offsetWidth; w.classList.add('enter'); setTimeout(() => w.classList.remove('enter'), 1500); }
+// Opening a place: the live scene grows out of its card while the island flies to the middle and the city rises. Going back
+// folds the same scene into the card. Heavy work waits while `moving` is set or until `quiet` has passed.
+const EASE = 'cubic-bezier(.3,.75,.2,1)'; let moving = false, quiet = 0; const hush = ms => { quiet = Math.max(quiet, performance.now() + ms); };
+const hole = r => `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 28px)`, FULL = 'inset(0px 0px 0px 0px round 0px)';
+const mainBox = () => { const r = $('stage').getBoundingClientRect(); return { left: Math.max(0, r.left - 40), width: Math.min(innerWidth, r.width + 80), top: r.top, height: r.height, tall: 13.2, main: true }; };
+const cardBox = (w, h) => { const W = Math.min(h * 1.16 * 1.05, w * .56); return { left: w - W - 6, width: W, top: h * .07, height: h, tall: 11.6 }; };
+function perch(r) { // the move that puts the big island exactly over the small one in its card
+  const m = mainBox(), c = cardBox(r.width, r.height), size = b => Math.min(b.width / 11.7, b.height / b.tall), k = size(c) / size(m) / zoom;
+  return `translate(${r.left + c.left + c.width / 2 - k * (m.left + m.width / 2)}px,${r.top + c.top + c.height / 2 - k * (m.top + m.height / 2)}px) scale(${k})`;
+}
+function arrive(late) { openAt = clock; if (calm) return; const w = $('world'); w.classList.remove('enter', 'late'); void w.offsetWidth; w.classList.toggle('late', !!late); w.classList.add('enter'); clearTimeout(arrive.t); arrive.t = setTimeout(() => w.classList.remove('enter', 'late'), 1900); }
+function settle(list) { list.forEach(a => a.cancel()); moving = false; bars(); }
 function enter(p, card) {
-  if (moving) return; if (calm || !card) { show('world', p); return; } moving = true; const e = wash(p);
-  e.animate([{ clipPath: hole(card.getBoundingClientRect()), opacity: .55 }, { opacity: 1, offset: .35 }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }], { duration: 340, easing: EASE, fill: 'forwards' }).onfinish = () => { show('world', p); arrive(); paint(); e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => { e.hidden = true; e.getAnimations().forEach(a => a.cancel()); moving = false; }; };
+  if (moving) return; if (calm || !card) { show('world', p); return; } moving = true;
+  const r = card.getBoundingClientRect(), fly = card.classList.contains('card'); show('world', p); $('places').hidden = false; arrive(); paint();
+  const run = [$('scene').animate([{ clipPath: hole(r), opacity: fly ? 0 : 1 }, { opacity: 1, offset: .22 }, { clipPath: FULL, opacity: 1 }], { duration: 440, easing: EASE, fill: 'both' })];
+  if (fly) run.push($('gl').animate([{ transform: perch(r) }, { transform: 'none' }], { duration: 560, easing: EASE, fill: 'both' }));
+  setTimeout(() => bars('world'), 130); run[0].onfinish = () => { $('places').hidden = view !== 'places'; }; run[run.length - 1].finished.then(() => settle(run), () => { moving = false; });
 }
 function leave() {
-  if (moving) return; const p = cur; if (calm) { show('places'); return; } moving = true; const e = wash(p); show('places'); paint();
-  const c = [...$('cards').children].find(d => d.dataset.k === keyOf(p)), r = c?.getBoundingClientRect(), to = r && r.bottom > 0 && r.top < innerHeight ? hole(r) : 'inset(45% 12% 45% 12% round 28px)';
-  $('cards').classList.add('enter'); setTimeout(() => $('cards').classList.remove('enter'), 900);
-  e.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }, { opacity: 1, offset: .6 }, { clipPath: to, opacity: 0 }], { duration: 360, easing: EASE, fill: 'forwards' }).onfinish = () => { e.hidden = true; e.getAnimations().forEach(a => a.cancel()); moving = false; };
+  if (moving) return; if (calm) { show('places'); return; } moving = true; const p = cur; $('places').hidden = false; $('world').classList.remove('enter', 'late'); cards(false);
+  const c = [...$('cards').children].find(d => d.dataset.k === keyOf(p)), r = c?.getBoundingClientRect(), seen = r && r.bottom > 40 && r.top < innerHeight - 40;
+  if (seen && ready) drawCard(p, c); paint(); // the card already holds the same city when the scene lands on it
+  $('cards').classList.add('enter'); c?.classList.add('home'); setTimeout(() => { $('cards').classList.remove('enter'); c?.classList.remove('home'); }, 800);
+  const T = { duration: 440, easing: EASE, fill: 'both' }, run = [$('scene').animate([{ clipPath: FULL, opacity: 1 }, { opacity: 1, offset: .93 }, { clipPath: seen ? hole(r) : 'inset(45% 12% 45% 12% round 28px)', opacity: 0 }], T), ...['world', 'orb', 'stars'].map(i => $(i).animate({ opacity: 0 }, { duration: 150, fill: 'both' }))];
+  if (seen) run.push($('gl').animate([{ transform: 'none' }, { transform: perch(r) }], T));
+  setTimeout(() => bars('places'), 110); run[0].finished.then(() => { show('places'); settle(run); hush(120); }, () => { moving = false; });
 }
 function show(v, p) {
   view = v; glide = null; if (p) { cur = p; cur.live = true; cur.H = nowH(cur); cur.changed = true; spin = vel = 0; zoom = 1; }
   $('world').hidden = v !== 'world'; $('places').hidden = v !== 'places'; ['sky', 'stars', 'orb'].forEach(i => { $(i).hidden = v !== 'world'; });
-  if (v === 'world') { setMode(p ? 'day' : mode); store.last = keyOf(cur); save(); } else { setPlay(0); cards(); }
+  if (v === 'world') { setMode(p ? 'day' : mode); store.last = keyOf(cur); save(); } else { setPlay(0); cards(false); }
 }
-let cardKey = '';
+let cardKey = ''; const mapped = p => !ready || !!worlds[wKey(p)] || !!p.mapErr || !p.f;
 function cards(force = true) { // place names come from a web service, so they are set as text, never markup
   const k = PLACES.map(p => [keyOf(p), p.name, p.at, p.err, p.kind, Math.floor(nowH(p) * 60)]).join() + F + night; if (!force && k === cardKey) return false; cardKey = k;
   $('cards').replaceChildren(...PLACES.map(p => {
@@ -199,7 +213,8 @@ function cards(force = true) { // place names come from a web service, so they a
     [['b', p.name], ['span', say(p, w)], ['strong', deg(w.t) + (p.f ? '°' : '')], ['small', (p.me ? 'Your location, ' : '') + stamp(w.h)]].forEach(([t, v]) => { const e = document.createElement(t); e.textContent = v; b.append(e); });
     b.className = 'open'; b.onclick = () => enter(p, d);
     x.className = 'del'; x.setAttribute('aria-label', 'Remove ' + p.name); x.innerHTML = '<svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>'; x.onclick = () => remove(p);
-    p.cv ??= document.createElement('canvas'); d.append(p.cv, b); if (!p.me) d.append(x); return d;
+    const t = document.createElement('i'); t.className = 'wait'; t.textContent = 'Building the city'; t.hidden = mapped(p);
+    p.cv ??= document.createElement('canvas'); d.append(p.cv, t, b); if (!p.me) d.append(x); return d;
   }));
   const last = Math.max(0, ...PLACES.map(p => p.at || 0)); $('upd').textContent = last ? `Updated ${new Date(last).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })}` : PLACES.some(p => p.err) ? 'Not connected' : 'Connecting';
   $('none').hidden = PLACES.length > 0; $('fail').hidden = !PLACES.some(p => p.err); return true;
@@ -229,18 +244,18 @@ $('form').onsubmit = e => { e.preventDefault(); if (hits?.length) $('hits').firs
 $('clear').onclick = () => { $('q').value = ''; ac?.abort(); results(null); $('q').focus(); };
 // Current location: always the first place, found again each time the app opens.
 const km = (a, b, c, d) => Math.hypot(a - c, (b - d) * Math.cos(a * Math.PI / 180)) * 111;
-let named = null; window.skyPlace = (name, sub, cc) => named?.({ name, sub, cc });
+let named = null; window.skyPlace = (name, sub, cc, town) => named?.({ name, sub, cc, town });
 async function here(lat, lon) {
   let p = PLACES.find(p => p.me); const moved = !p || km(lat, lon, p.lat, p.lon) > 3;
   if (!p) { p = { me: true, live: true }; PLACES.unshift(p); if (PLACES.length > 12) PLACES.pop(); }
-  if (!moved && km(lat, lon, p.lat, p.lon) > .15) { p.lat = lat; p.lon = lon; p.across = 0; save(); }
-  if (!moved && p.name !== 'My location') { if (!p.f || Date.now() - p.at > FRESH) load(p); return p; }
-  if (moved) Object.assign(p, { lat, lon, name: 'My location', sub: '', cc: '', pop: 0, kind: null, f: null, at: 0, H: null }); p.H ??= nowH(p); p.changed = true;
-  (async () => { // town name from the phone, then its population from the open place list, which helps pick the island
+  if (!moved && km(lat, lon, p.lat, p.lon) > .15) { p.lat = lat; p.lon = lon; p.across = 0; p.area = 0; save(); }
+  if (!moved && p.area) { if (!p.f || Date.now() - p.at > FRESH) load(p); return p; }
+  if (moved) Object.assign(p, { lat, lon, name: 'My location', sub: '', cc: '', pop: 0, kind: null, f: null, at: 0, H: null, area: 0 }); p.H ??= nowH(p); p.changed = true;
+  (async () => { // neighbourhood name from the phone, then the town's population from the open place list, which helps pick the island
     const tag = p.tag = {}, n = await new Promise(r => { if (!window.AndroidBars?.place) return r(null); named = r; setTimeout(r, 5000, null); AndroidBars.place(lat, lon); });
     if (p.tag !== tag) return;
-    if (n?.name) { Object.assign(p, n); try { const j = await get(API.geo, { name: n.name, count: 10, language: 'en', format: 'json' }); p.pop = Math.max(0, ...(j.results || []).filter(r => km(lat, lon, r.latitude, r.longitude) < 40).map(r => r.population || 0)); } catch { } }
-    if (p.tag !== tag) return; p.changed = true; cardKey = ''; if (moved || !p.f) { p.busy = false; load(p); } else save();
+    if (n?.name) { const { town, ...as } = n; Object.assign(p, as, { area: 1 }); if (moved || !p.kind) try { const j = await get(API.geo, { name: town || n.name, count: 10, language: 'en', format: 'json' }); p.pop = Math.max(0, ...(j.results || []).filter(r => km(lat, lon, r.latitude, r.longitude) < 40).map(r => r.population || 0)); } catch { } }
+    if (p.tag !== tag) return; p.changed = true; cardKey = ''; if (moved || !p.f) { p.busy = false; load(p); } else { save(); if (Date.now() - p.at > FRESH) load(p); }
   })();
   return p;
 }
@@ -259,18 +274,19 @@ function init3d() {
   scene = new THREE.Scene(); scene.fog = new THREE.Fog('#fff', 1, 999); camera = new THREE.PerspectiveCamera(26, 1, 1, 200); hemi = new THREE.HemisphereLight('#fff', '#887', 1); sun = new THREE.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 8, bottom: -8, near: 1, far: 45 }); sun.shadow.bias = -.0007; sun.shadow.normalBias = .02; scene.add(hemi, sun, sun.target);
   size(); addEventListener('resize', size);
 }
-const wKey = p => 'real' + p.lat.toFixed(4) + ',' + p.lon.toFixed(4); let building = 0;
+const wKey = p => 'real' + p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
 let openAt = -9;
 // Clouds keep their size and drift along level lanes. The part over a building is see-through; near the forecast text a cloud fades out.
+// In a card they stay left of the remove button.
 function clouds(W, w, t, box, need, age, az) {
   camera.updateMatrixWorld(); const sw = innerWidth, sh = innerHeight, ppu = sh / need, v = new THREE.Vector3(), who = box.main ? 'm' : 'c';
   // drift is added up step by step, so a change of wind changes the speed and never makes a cloud jump
   W.drift = (W.drift || 0) + Math.min(.1, Math.max(0, t - (W.driftAt ?? t))) * (.004 + Math.min(1, w.wind / 60) * .016); W.driftAt = t;
-  let left = box.left + 6, right = box.left + box.width + 4, text = null; if (box.main) { const q = $('say').getBoundingClientRect(); left = 0; right = sw; text = { x: q.left + Math.min(q.width, 225), y: q.bottom, open: mode === 'wind' ? 182 : 66 }; }
+  let left = box.left + 6, right = box.left + box.width - 40, text = null; if (box.main) { const q = $('say').getBoundingClientRect(); left = 0; right = sw; text = { x: q.left + Math.min(q.width, 225), y: q.bottom, open: mode === 'wind' ? 182 : 66 }; }
   const dist = need / (2 * Math.tan(camera.fov * Math.PI / 360)) / (box.main ? zoom : 1), F = dist - 8, dir = camera.getWorldDirection(new THREE.Vector3());
   W.clouds.forEach((c, i) => {
     const u = c.userData, size = u.s * (box.main ? .94 : .8) * (1 + w.cloud * .25), R = 1.3 * size * ppu, up = .72 * size * ppu, dn = .3 * size * ppu, f = (i * .618 + .12 + W.drift * (.85 + (i % 3) * .15)) % 1, lane = (i * .37 + .1) % 1;
-    const from = text && i % 3 === 0 ? text.x - 30 : left - R, x = from + f * (right + R - from), y = text ? (i % 3 === 0 ? text.open + up + lane * 46 : text.y + 10 + up + lane * 52) : 8 + up + lane * box.height * .17;
+    const from = text && i % 3 === 0 ? text.x - 30 : text ? left - R : left + R * .5, x = from + f * ((text ? right + R : right - R) - from), y = text ? (i % 3 === 0 ? text.open + up + lane * 46 : text.y + 10 + up + lane * 52) : 8 + up + lane * box.height * .17;
     let want = 1; if (text && y - up < text.y) want = Math.min(want, 1 - .95 * sm((text.x + R * .9 - x) / (R * .75)));
     if (!text) want *= sm(Math.min(f, 1 - f) / .16) * sm((x - box.left + R * .3) / (R * .9));
     const o = u[who] ??= { a: want }; o.a = Math.abs(o.a - want) < .004 ? want : mix(o.a, want, .07); // eased, never a pop
@@ -280,11 +296,35 @@ function clouds(W, w, t, box, need, age, az) {
 }
 function put(id, w) { worlds[id] = w; w.id = id; w.born = clock; w.g.visible = false; scene.add(w.g); const k = Object.keys(worlds).filter(k => k.startsWith('real')); if (k.length > 8) drop(k.sort((a, b) => (worlds[a].seen || 0) - (worlds[b].seen || 0))[0]); return w; }
 function drop(id) { const w = worlds[id]; if (!w) return; delete worlds[id]; scene.remove(w.g); w.g.traverse(o => { if (o.isSprite) return; o.geometry?.dispose(); }); w.free?.(); PLACES.forEach(p => { if (wKey(p) === id) { p.mapBusy = null; p.across = 0; } }); }
-function wantMap(p) { const id = wKey(p); if (p.mapBusy === id || worlds[id]) return; p.mapBusy = id; p.mapErr = null; getMap(p).then(m => { p.map = m; }, e => { console.warn('map', e); p.mapErr = true; }); }
-function world(p) { // the real place once its map is in; a bare island until then; a stand-in if the map cannot load
+function wantMap(p) { const id = wKey(p); if (p.mapBusy === id || worlds[id]) return; p.mapBusy = id; p.mapErr = null; getMap(p).then(m => { if (p.mapBusy === id) p.map = m; }, e => { console.warn('map', e); if (p.mapBusy === id) { p.mapErr = true; cardKey = ''; } }); }
+// Cities are built a few milliseconds per frame, so nothing on screen ever waits for them. Several can be under way; the
+// one being looked at goes first.
+const jobs = {};
+function* make(p, m) { const w = yield* window.WORLDS.real(p, m); while (!ready) yield 'wait'; yield* warm(w); return w; }
+function* warm(w) { // hands the city to the graphics chip piece by piece, off screen
+  for (const t of w.tex) { ren.initTexture(t); yield; }
+  const all = []; w.g.traverse(o => { if (o.isMesh || o.isPoints || o.isSprite) all.push([o, o.visible, o.geometry?.attributes.position?.count || 0]); }); all.forEach(a => { a[0].visible = false; }); w.g.visible = false; scene.add(w.g);
+  const big = all.filter(a => a[2] > 4000), rest = all.filter(a => a[2] <= 4000), shot = list => {
+    const on = Object.values(worlds).map(v => [v.g, v.g.visible]); on.forEach(v => { v[0].visible = false; }); list.forEach(a => { a[0].visible = true; }); w.g.visible = true;
+    camera.clearViewOffset(); camera.position.set(0, 9, 34); camera.lookAt(0, 1, 0); camera.near = 1; camera.far = 200; camera.updateProjectionMatrix(); ren.setScissorTest(true); ren.setScissor(0, 0, 1, 1); ren.render(scene, camera); ren.setScissorTest(false);
+    w.g.visible = false; list.forEach(a => { a[0].visible = false; }); on.forEach(v => { v[0].visible = v[1]; });
+  };
+  for (const a of big) { shot([a]); yield; } for (let i = 0; i < rest.length; i += 14) { shot(rest.slice(i, i + 14)); yield; } all.forEach(a => { a[0].visible = a[1]; }); scene.remove(w.g); yield;
+}
+function work(ms) { // true when there was something to do
+  const list = [...new Set(view === 'world' ? [cur, ...PLACES] : PLACES)], end = performance.now() + ms;
+  for (const p of list) if (p.map && p.f && p.mapBusy === wKey(p) && !jobs[wKey(p)]) { jobs[wKey(p)] = { p, it: make(p, p.map) }; p.map = null; }
+  for (const id in jobs) if (wKey(jobs[id].p) !== id || (!list.includes(jobs[id].p) && jobs[id].p !== cur)) { if (jobs[id].p.mapBusy === id) jobs[id].p.mapBusy = null; delete jobs[id]; } // moved or removed meanwhile
+  const p = list.find(p => jobs[wKey(p)]); if (!p) return false; const id = wKey(p), j = jobs[id];
+  try {
+    do { const r = j.it.next(); if (r.value === 'wait') return false; if (r.done) { delete jobs[id]; const w = put(id, r.value); w.seen = clock; p.across = w.across; p.filled = w.filled; p.changed = true; const c = [...$('cards').children].find(d => d.dataset.k === keyOf(p)); if (c) c.querySelector('.wait').hidden = true; if (p.cv) p.cv.drawn = false; break; } } while (performance.now() < end);
+  } catch (e) { console.error(e); delete jobs[id]; p.mapErr = true; cardKey = ''; }
+  return true;
+}
+function ahead() { if (!worlds[wKey(cur)] && !cur.mapErr) return; const p = PLACES.slice(0, 6).find(p => p.f && !worlds[wKey(p)] && !p.mapErr); if (p) wantMap(p); } // the list's cities get ready while the first place is on screen
+function world(p) { // the real place once it is built; a bare island until then; a stand-in if the map cannot load
   const id = wKey(p); if (worlds[id]) { worlds[id].seen = clock; return worlds[id]; }
   wantMap(p);
-  if (p.map && p.f && clock > building && p.mapBusy === id) { building = clock + .25; const m = p.map; p.map = null; try { const w = put(id, window.WORLDS.real(p, m)); w.seen = clock; p.across = w.across; p.filled = w.filled; p.changed = true; return w; } catch (e) { console.error(e); p.mapErr = true; } }
   const k = p.mapErr ? p.kind || 'country' : 'blank', d = p.mapErr ? [k, p.cc, k === 'coast' && Math.abs(p.lat) < 32, window.WORLDS.season(p)].join() : 'blank'; return worlds[d] || put(d, p.mapErr ? window.WORLDS.build[k](p) : window.WORLDS.blank(p));
 }
 function size() { if (!ren) return; ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); ren.setSize(innerWidth, innerHeight, false); ribKey = ''; }
@@ -312,7 +352,13 @@ function render(p, w, t, box) {
   const age = calm ? 9 : clock - Math.max(W.born, box.main ? openAt : -9), q = 1 - Math.pow(1 - clamp(age / 1.7), 3), far = box.main ? 1 - q : 0; U.uGrow.value = clamp(age / 1.55); const az = home + (box.main ? spin : 0) + (calm ? 0 : Math.sin(t * .12 + p.lat) * .16) - far * .95, el = (W.real ? .56 : .47) + far * .3, D = d * (1 + far * .3); camera.position.set(Math.sin(az) * Math.cos(el) * D, 1.3 + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D); camera.lookAt(0, 1.3, 0); camera.near = Math.max(1, d - 25); camera.far = d + 70; camera.updateProjectionMatrix();
   clouds(W, w, t, box, need, age, az); W.fx(t, w, l, az, flash); ren.clearDepth(); ren.render(scene, camera);
 }
-$('stars').style.backgroundImage = [...Array(46)].map((_, i) => { const r = (i * 7919 % 97) / 97, q = (i * 104729 % 89) / 89; return `radial-gradient(circle at ${r * 100}% ${q * 62}%,rgba(255,255,255,${.4 + (i % 5) * .12}) ${.7 + i % 3 * .4}px,transparent ${1.4 + i % 3 * .4}px)`; }).join();
+// Stars keep to open sky: none behind the text, none below the middle of the island.
+const STARS = [...Array(64)].map((_, i) => ({ x: (i * 7919 % 97) / 97, y: (i * 104729 % 89) / 89 * .5, a: .4 + (i % 5) * .12, r: .7 + i % 3 * .4 })); let starKey = '';
+function starry() {
+  const k = [innerWidth, innerHeight, $('name').textContent, $('say').textContent, mode].join(); if (k === starKey || moving || $('world').classList.contains('enter')) return; starKey = k;
+  const g = document.createRange(), wide = i => { g.selectNodeContents($(i)); return g.getBoundingClientRect(); }, no = [wide('back'), wide('name'), wide('temp'), wide('say'), ...(mode === 'wind' ? [$('dial').getBoundingClientRect()] : [])], m = mainBox(), low = m.top + m.height * .4;
+  $('stars').style.backgroundImage = STARS.map(s => ({ ...s, X: s.x * innerWidth, Y: s.y * innerHeight })).filter(s => s.Y < low && !no.some(r => s.X > r.left - 14 && s.X < r.right + 14 && s.Y > r.top - 12 && s.Y < r.bottom + 12)).map(s => `radial-gradient(circle at ${s.X.toFixed(1)}px ${s.Y.toFixed(1)}px,rgba(255,255,255,${s.a}) ${s.r}px,transparent ${s.r + .7}px)`).join();
+}
 let skyKey = '', lit = 1, starAt = 6;
 function moon(p, H) { // lit part of the disc for that date; mirrored south of the equator
   const T0 = p.f ? Date.parse(p.f.d0 + 'T00:00:00Z') - p.f.off * 1000 + H * 36e5 : Date.now(), f = (((T0 - 947182440000) / 864e5 / 29.530588) % 1 + 1) % 1, wax = f < .5, k = Math.cos(f * 2 * Math.PI); lit = (1 - k) / 2;
@@ -320,7 +366,8 @@ function moon(p, H) { // lit part of the disc for that date; mirrored south of t
 }
 function shoot(w) { // now and then, on clear nights
   if (clock < starAt || calm) return; starAt = clock + 9 + Math.random() * 14; if (light(w.sh).day > .05 || w.cloud > .4) return;
-  const e = $('shoot'), x = innerWidth * (.35 + Math.random() * .5), y = innerHeight * (.05 + Math.random() * .16); e.animate([{ transform: `translate(${x}px,${y}px) rotate(155deg) scaleX(.1)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: `translate(${x - 190}px,${y + 88}px) rotate(155deg) scaleX(1)`, opacity: 0 }], { duration: 900, easing: 'ease-out' });
+  const e = $('shoot'), x = innerWidth * (1 + Math.random() * .12), y = innerHeight * (.04 + Math.random() * .2); // stays right of the text
+  e.animate([{ transform: `translate(${x}px,${y}px) rotate(155deg) scaleX(.1)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: `translate(${x - 130}px,${y + 60}px) rotate(155deg) scaleX(1)`, opacity: 0 }], { duration: 900, easing: 'ease-out' });
 }
 function paintSky(w) {
   const s = shade(sky(cur, w)), k = s.map(css).join(); if (k === skyKey) return; skyKey = k; const b = horizon(cur, w), l = light(w.sh); const gx = mix(.5, .93, clamp((w.sh - 6) / 12)) * 100, ga = l.dusk * .6 * (1 - w.cloud * .8); $('sky').style.background = `radial-gradient(circle at ${gx}% 56%,rgba(255,196,130,${ga}),rgba(255,160,130,0) 62%),linear-gradient(${css(s[0])},${css(s[1])} 60%,${css(b)})`; $('stars').style.opacity = clamp(1 - l.day * 2) * (1 - w.cloud);
@@ -337,27 +384,28 @@ function step(dt) {
   if (!drag) { spin += vel * dt; vel *= Math.pow(.04, dt); }
 }
 function paint() {
-  if (view === 'world') { const w = wx(cur, cur.H); paintSky(w); shoot(w); ui(w); if (ready) { ren.clear(); const r = $('stage').getBoundingClientRect(); render(cur, w, clock, { left: Math.max(0, r.left - 40), width: Math.min(innerWidth, r.width + 80), top: r.top, height: r.height, tall: 13.2, main: true }); $('gl').style.visibility = 'visible'; } }
+  if (view === 'world') { const w = wx(cur, cur.H); paintSky(w); shoot(w); ui(w); starry(); if (ready) { ren.clear(); render(cur, w, clock, mainBox()); $('gl').style.visibility = 'visible'; } }
   else { // every card owns its picture, so it scrolls with the card; a few are redrawn per frame, in turn
-    const fresh = cards(false); $('gl').style.visibility = 'hidden'; if (!ready || hits) return;
+    const fresh = cards(false); $('gl').style.visibility = 'hidden'; if (!ready || hits || moving) return; const busy = performance.now() < quiet; if (busy && !$('menu').hidden) return;
     const near = [...$('cards').children].filter(d => { const r = d.getBoundingClientRect(); return r.bottom > -160 && r.top < innerHeight + 160; }), blank = near.filter(d => !d.firstChild.drawn);
-    if (!near.length) return; const jobs = fresh ? near : blank.length ? blank.slice(0, 2) : near.length < 3 ? near : [near[turn % near.length], near[(turn + 1) % near.length]]; turn += 2;
-    for (const d of jobs) { const p = PLACES.find(p => keyOf(p) === d.dataset.k); if (p) drawCard(p, d); }
+    if (!near.length) return; const next = blank.length ? blank.slice(0, 1) : busy ? [] : fresh || near.length < 3 ? near.slice(0, 2) : [near[turn % near.length], near[(turn + 1) % near.length]]; turn += 2;
+    for (const d of next) { const p = PLACES.find(p => keyOf(p) === d.dataset.k); if (p) drawCard(p, d); }
   }
 }
 let turn = 0;
 function drawCard(p, d) { // drawn in the corner of the hidden 3D canvas, then copied into the card in the same step
-  const w = Math.min(d.offsetWidth, innerWidth), h = Math.min(d.offsetHeight, innerHeight), pr = ren.getPixelRatio(), c = d.firstChild, W = Math.min(h * 1.16 * 1.05, w * .56), a = Math.round(w * pr), b = Math.round(h * pr); if (!w || !h) return;
-  ren.setScissorTest(true); ren.setScissor(0, innerHeight - h, w, h); ren.clear(); render(p, wx(p, nowH(p)), clock, { left: w - W - 6, width: W, top: h * .07, height: h, tall: 11.6 }); ren.setScissorTest(false);
+  const w = Math.min(d.offsetWidth, innerWidth), h = Math.min(d.offsetHeight, innerHeight), pr = ren.getPixelRatio(), c = d.firstChild, a = Math.round(w * pr), b = Math.round(h * pr); if (!w || !h) return;
+  ren.setScissorTest(true); ren.setScissor(0, innerHeight - h, w, h); ren.clear(); render(p, wx(p, nowH(p)), clock, cardBox(w, h)); ren.setScissorTest(false);
   if (c.width !== a || c.height !== b) { c.width = a; c.height = b; } const x = c.getContext('2d'); x.clearRect(0, 0, a, b); x.drawImage(ren.domElement, 0, 0, a, b, 0, 0, a, b); c.drawn = true;
 }
-function loop(t) { const dt = Math.min(.06, (t - T0) / 1000 || 0); T0 = t; if (!window.__hold && !playingIntro) { step(dt); paint(); } requestAnimationFrame(loop); }
+function loop(t) { const dt = Math.min(.06, (t - T0) / 1000 || 0); T0 = t; if (!window.__hold && !playingIntro) { step(dt); if (!moving && !drag && performance.now() > quiet) { ahead(); work(clamp(dt * 1000 * (view === 'world' && worlds[wKey(cur)] ? .3 : .7), 4, 14)); } paint(); } requestAnimationFrame(loop); }
 
 // ---------- controls ----------
 const free = () => { cur.live = false; glide = null; if (playing) setPlay(0); }, fly = (b, now) => { if (playing) setPlay(0); cur.live = false; if (calm) { cur.H = b; cur.live = !!now; } else glide = { a: cur.H, b, k: 0, now, s: .9 + Math.min(2.2, Math.abs(b - cur.H) / 40) }; };
 $('mode').onclick = e => { e.stopPropagation(); look($('look').hidden); }; document.addEventListener('click', e => { if (!$('look').hidden && !e.target.closest('#look')) look(false); }); $('look').onclick = e => { const b = e.target.closest('button'); if (!b) return; store.theme = b.dataset.t; save(); applyTheme(); look(false); $('mode').focus(); };
 // ---------- menu ----------
 function menu(open) {
+  hush(420); // the panel slides alone
   const m = $('menu'); if (open) { m.classList.remove('shut'); m.hidden = false; $('menuX').focus({ preventScroll: true }); return; }
   if (m.hidden) return; m.classList.add('shut'); setTimeout(() => { m.hidden = true; $('burger').focus({ preventScroll: true }); }, calm ? 0 : 230);
 }
@@ -380,28 +428,29 @@ st.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * Math
 
 applyTheme();
 window.tinyBack = () => { if (!intro.hidden) { endIntro(); return true; } if (!$('menu').hidden) { menu(false); return true; } if (!$('look').hidden) { look(false); return true; } if (hits || $('q').value) { clearTimeout(qT); ac?.abort(); $('q').value = ''; results(null); $('q').blur(); return true; } if (view === 'world') { leave(); return true; } return false; };
-let barKey = ''; const bars = () => { // tint Android's status and navigation bars
-  let s; if (playingIntro) { const q = intro.classList.contains('nite'); s = q ? [[13, 23, 64], [16, 47, 59]] : [[20, 36, 94], [63, 138, 53]]; } /* fixed colours: recolouring the bars makes the scene stutter */ else if (view === 'world') { const q = wx(cur, cur.H); s = [shade(sky(cur, q))[0], horizon(cur, q)]; } else { const c = getComputedStyle($('places')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number); s = [c, c]; }
+$('places').addEventListener('scroll', () => hush(140), { passive: true });
+let barKey = ''; function bars(v = view) { // tint Android's status and navigation bars
+  let s; if (playingIntro) { const q = intro.classList.contains('nite'); s = q ? [[13, 23, 64], [16, 47, 59]] : [[20, 36, 94], [63, 138, 53]]; } /* fixed colours: recolouring the bars makes the scene stutter */ else if (v === 'world') { const q = wx(cur, cur.H); s = [shade(sky(cur, q))[0], horizon(cur, q)]; } else { const c = getComputedStyle($('places')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number); s = [c, c]; }
   const n = s.map(c => c.reduce((a, v) => a * 256 + Math.round(v), 0)), k = n.join(); if (k === barKey) return; barKey = k; window.AndroidBars?.set(n[0], n[1], lum(s[0]) > .24, lum(s[1]) > .24);
-}; setInterval(bars, 120);
+} setInterval(() => { if (!moving) bars(); }, 120);
 const first = PLACES.find(p => p.me) || (store.denied && PLACES.find(p => keyOf(p) === store.last)); first ? show('world', first) : show('places');
 refresh();
 // ---------- opening scene: ends once the first island is ready, or after a short wait; a tap skips it ----------
-// Order matters for smoothness: first the scene plays with nothing else running, then the 3D engine and the city are
-// prepared while the finished picture stands still, and only then does it fade.
-let introEnd = 1, playingIntro = false; const intro = $('intro'), rest = ms => new Promise(r => setTimeout(r, ms)), frame = () => new Promise(requestAnimationFrame);
+// The city is worked out in small slices while the scene plays, the 3D engine starts once the last letter has landed, and
+// then the hills and the name leave before the forecast comes in, so the two never overlap.
+let introEnd = 1, playingIntro = false, landed = false; const intro = $('intro'), rest = ms => new Promise(r => setTimeout(r, ms)), frame = () => new Promise(requestAnimationFrame);
 function boot3d() { if (ready || boot3d.done) return; boot3d.done = true; try { init3d(); ready = true; } catch (e) { console.error(e); } }
 function endIntro() {
-  if (introEnd) return; introEnd = 1; playingIntro = false; boot3d(); intro.classList.add('out'); Object.values(worlds).forEach(w => { if (view === 'world' && w.id === wKey(cur)) w.born = clock; }); if (view === 'world') arrive();
-  setTimeout(() => { intro.hidden = true; intro.classList.remove('out', 'go'); }, 640); store.intro = 1; save(); if (!asked) { asked = true; locate(false); }
+  if (introEnd) return; introEnd = 1; playingIntro = false; boot3d(); intro.classList.add(landed ? 'out' : 'cut'); Object.values(worlds).forEach(w => { if (view === 'world' && w.id === wKey(cur)) w.born = clock; }); if (view === 'world') arrive(true);
+  setTimeout(() => { intro.hidden = true; intro.classList.remove('out', 'cut', 'go'); }, 720); store.intro = 1; save(); if (!asked) { asked = true; locate(false); }
 }
 async function runIntro(quick) {
-  introEnd = 0; playingIntro = true; intro.classList.remove('go'); await frame(); await frame(); intro.classList.add('go'); const t0 = performance.now(), past = () => performance.now() - t0;
-  await rest(calm ? 300 : quick ? 1800 : 2950); if (introEnd) return; // the last letter has landed
-  boot3d(); await rest(20); const limit = past() + 3000;
-  while (!introEnd && past() < limit) { step(.016); paint(); if (view !== 'world' || worlds[wKey(cur)] || cur.mapErr) break; await rest(50); }
-  for (let i = 0; i < 4 && !introEnd; i++) { await frame(); step(.016); paint(); } // shaders and shadows are warm before the fade
-  const least = calm ? 700 : quick ? 2200 : 3700; if (past() < least) await rest(least - past()); await frame(); endIntro();
+  introEnd = 0; playingIntro = true; landed = false; intro.classList.remove('go'); await frame(); await frame(); intro.classList.add('go'); const t0 = performance.now(), past = () => performance.now() - t0, land = calm ? 300 : quick ? 1750 : 2850;
+  while (past() < land) { await frame(); if (introEnd) return; work(4); }
+  landed = true; boot3d(); await rest(20); const limit = past() + 2500, have = () => view !== 'world' || worlds[wKey(cur)] || cur.mapErr;
+  while (!introEnd && past() < limit && !have()) await (work(12) ? frame() : rest(30));
+  for (let i = 0; i < 3 && !introEnd; i++) { await frame(); step(.016); paint(); } // shaders and shadows are warm before the change
+  const least = land + 250; if (past() < least) await rest(least - past()); await frame(); endIntro();
 }
 let asked = PLACES.some(p => p.me); if (asked) locate(false); // a first-time visitor sees the scene before the permission question
 intro.onclick = endIntro; runIntro(intro.classList.contains('quick'));

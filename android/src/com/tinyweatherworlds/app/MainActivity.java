@@ -99,20 +99,21 @@ public class MainActivity extends Activity {
     class Bars {
         /** True when the phone itself is in dark mode. */
         @JavascriptInterface public boolean dark() { return isNight(); }
-        /** Looks up the town at a position with the phone's own geocoder, then calls skyPlace in the page. */
+        /** Looks up the neighbourhood and town at a position with the phone's own geocoder, then calls skyPlace in the page. */
         @JavascriptInterface public void place(final double lat, final double lon) {
             new Thread(new Runnable() {
                 @Override public void run() {
-                    String name = "", sub = "", cc = "";
+                    String name = "", sub = "", cc = "", town = "";
                     try {
                         List<Address> l = new Geocoder(MainActivity.this, Locale.ENGLISH).getFromLocation(lat, lon, 1);
                         if (l != null && !l.isEmpty()) {
                             Address a = l.get(0);
-                            name = a.getLocality() != null ? a.getLocality() : a.getSubAdminArea() != null ? a.getSubAdminArea() : a.getAdminArea();
+                            town = a.getLocality() != null ? a.getLocality() : a.getSubAdminArea() != null ? a.getSubAdminArea() : a.getAdminArea();
+                            name = a.getSubLocality() != null ? a.getSubLocality() : town; // the neighbourhood, as people there would say it
                             sub = a.getAdminArea(); cc = a.getCountryCode();
                         }
                     } catch (Exception e) { /* no geocoder or no network: the page keeps "My location" */ }
-                    final String js = "skyPlace(" + q(name) + "," + q(sub) + "," + q(cc) + ")";
+                    final String js = "skyPlace(" + q(name) + "," + q(sub) + "," + q(cc) + "," + q(town) + ")";
                     runOnUiThread(new Runnable() { @Override public void run() { if (!isDestroyed()) web.evaluateJavascript(js, null); } });
                 }
             }).start();

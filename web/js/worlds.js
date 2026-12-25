@@ -85,6 +85,10 @@ class Bake {
     for (let i = 0; i <= 8; i++) { const v = a + (b - a) * i / 8; up.push([v, f(v)]); dn.unshift([v, -f(v)]); }
     return this.poly(up.concat(dn).map(p => alongX ? [p[1], p[0]] : p), h, c, y, o);
   }
+  *slowMesh() { // the same mesh, with a pause between its parts
+    const g = new T.BufferGeometry(); for (const [n, a, k] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['glow', this.g, 4], ['ext', this.e, 3]]) { g.setAttribute(n, new T.Float32BufferAttribute(a, k)); yield; }
+    const m = new T.Mesh(g, MAT); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = DEPTH; return m;
+  }
   mesh() {
     const g = new T.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new T.Float32BufferAttribute(a, k));
     A('position', this.p, 3); A('normal', this.n, 3); A('color', this.c, 3); A('glow', this.g, 4); A('ext', this.e, 3);

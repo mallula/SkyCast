@@ -17,10 +17,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #gl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 #sky,#stars,#orb{position:fixed;pointer-events:none}
 #sky,#stars{inset:0}
-#wash{position:fixed;inset:0;z-index:6;pointer-events:none}
-#world.enter #back,#world.enter h1,#world.enter #temp,#world.enter #say,#world.enter #dial{animation:e-up .6s cubic-bezier(.2,.8,.25,1) both}#world.enter h1{animation-delay:.05s}#world.enter #temp{animation-delay:.11s}#world.enter #say{animation-delay:.19s}
-#world.enter #map{animation:e-in .5s .9s both}#world.enter #panel{animation:e-panel .7s .16s cubic-bezier(.2,.85,.25,1) both}
-#cards.enter .card{animation:e-card .5s cubic-bezier(.2,.8,.25,1) both}#cards.enter .card:nth-child(2){animation-delay:.05s}#cards.enter .card:nth-child(3){animation-delay:.1s}#cards.enter .card:nth-child(n+4){animation-delay:.15s}
+#scene{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}#world{pointer-events:auto}#gl{transform-origin:0 0}
+#world.enter #back,#world.enter h1,#world.enter #temp,#world.enter #say,#world.enter #dial{animation:e-up .6s cubic-bezier(.2,.8,.25,1) both}#world.enter{--d:0s}#world.enter.late{--d:.42s}#world.enter #back,#world.enter #dial{animation-delay:var(--d)}#world.enter h1{animation-delay:calc(var(--d) + .05s)}#world.enter #temp{animation-delay:calc(var(--d) + .11s)}#world.enter #say{animation-delay:calc(var(--d) + .19s)}
+#world.enter #map{animation:e-in .5s calc(var(--d) + .7s) both}#world.enter #panel{animation:e-panel .7s calc(var(--d) + .1s) cubic-bezier(.2,.85,.25,1) both}
+#cards.enter .card:not(.home){animation:e-card .5s cubic-bezier(.2,.8,.25,1) both}#cards.enter .card:nth-child(2){animation-delay:.05s}#cards.enter .card:nth-child(3){animation-delay:.1s}#cards.enter .card:nth-child(n+4){animation-delay:.15s}
 @keyframes e-up{from{opacity:0;transform:translateY(26px)}}@keyframes e-in{from{opacity:0}}@keyframes e-panel{from{opacity:0;transform:translateY(90px)}}@keyframes e-card{from{opacity:0;transform:translateY(34px) scale(.96)}}
 #shoot{position:fixed;left:0;top:0;width:110px;height:2px;border-radius:2px;opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff)}
 #orb{width:64px;height:64px;left:-32px;top:-32px;border-radius:50%}
@@ -30,23 +30,26 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #intro{--k:1.4;position:fixed;inset:0;z-index:20;overflow:hidden;background:#14245e;cursor:pointer}
 #intro>*{position:absolute;will-change:transform,opacity}
 #intro:not(.go) *{animation-play-state:paused!important}
-#intro.out{opacity:0;transition:opacity .6s ease-in-out;pointer-events:none;will-change:opacity}
+#intro.cut{opacity:0;transition:opacity .4s ease-in-out;pointer-events:none}
+#intro.out{animation:i-bye .34s .34s ease-in-out both;pointer-events:none}
+#intro.out .t{opacity:0;transform:translateY(-18px);transition:opacity .22s,transform .22s ease-in}#intro.out .c,#intro.out .sun{opacity:0;transition:opacity .34s}
+#intro.out .b{animation:i-sink .42s cubic-bezier(.5,0,.9,.5) both}#intro.out .hb,#intro.out .hf{animation:i-sink .46s cubic-bezier(.5,0,.9,.5) both}
 #intro .day{inset:0;background:linear-gradient(#14245e,#1b6fe0 17%,#7fd0ff 62%,#ffe9c9);opacity:0;animation:i-fade calc(var(--k)*1.3s) calc(var(--k)*.35s) ease-in-out forwards}
 #intro .dawn{inset:0;background:linear-gradient(#14245e,#3a3f97 15%,#ff9f86 70%,#ffd0a0);animation:i-dawn calc(var(--k)*1.6s) ease-in-out both}
 #intro .st{inset:0;background:radial-gradient(circle at 18% 14%,#fff 1.4px,transparent 2px),radial-gradient(circle at 74% 9%,#fff 1.2px,transparent 1.8px),radial-gradient(circle at 52% 21%,#fff 1px,transparent 1.6px),radial-gradient(circle at 87% 27%,#fff 1.5px,transparent 2.1px),radial-gradient(circle at 31% 33%,#fff 1.1px,transparent 1.7px),radial-gradient(circle at 8% 44%,#fff 1.3px,transparent 1.9px),radial-gradient(circle at 63% 40%,#fff 1px,transparent 1.6px),radial-gradient(circle at 92% 49%,#fff 1.1px,transparent 1.7px);animation:i-gone calc(var(--k)*.9s) calc(var(--k)*.2s) both}
-#intro .sun{--s:min(30vw,150px);width:var(--s);height:var(--s);left:56%;bottom:46%;border-radius:50%;background:#ffd23f;box-shadow:0 0 70px 26px rgba(255,232,150,.55);animation:i-sun calc(var(--k)*1.7s) cubic-bezier(.2,.8,.25,1) both}
+#intro .sun{--s:min(30vw,150px);width:var(--s);height:var(--s);left:56%;bottom:46%;border-radius:50%;background:#ffd23f;box-shadow:0 0 70px 26px rgba(255,232,150,.55);animation:i-sun calc(var(--k)*1.6s) calc(var(--k)*.16s) cubic-bezier(.2,.8,.25,1) both}
 #intro svg{display:block;overflow:visible}
 #intro .hb{left:-10%;width:120%;bottom:-1%;height:40%;animation:i-up calc(var(--k)*.8s) cubic-bezier(.2,.8,.3,1) both}
 #intro .b{--w:min(17vw,86px);width:var(--w);bottom:26%;transform-origin:50% 100%;animation:i-grow calc(var(--k)*.85s) cubic-bezier(.25,1.45,.45,1) both}
 #intro .b1{left:calc(50% - var(--w)*1.72);animation-delay:calc(var(--k)*.5s)}#intro .b2{left:calc(50% - var(--w)*.56);--w:min(20vw,102px);animation-delay:calc(var(--k)*.68s)}#intro .b3{left:calc(50% + var(--w)*.78);animation-delay:calc(var(--k)*.86s)}
 #intro .hf{left:-10%;width:120%;bottom:-1%;height:33%;animation:i-up calc(var(--k)*.75s) calc(var(--k)*.12s) cubic-bezier(.2,.8,.3,1) both}
-#intro .c{width:min(38vw,190px)}#intro .c1{left:50%;bottom:23%;animation:i-r calc(var(--k)*1.3s) calc(var(--k)*.9s) cubic-bezier(.15,.75,.3,1) both}#intro .c2{left:5%;bottom:60%;width:min(25vw,124px);animation:i-l calc(var(--k)*1.4s) calc(var(--k)*.8s) cubic-bezier(.15,.75,.3,1) both}
+#intro .c{width:min(38vw,190px)}#intro .c1{left:50%;bottom:23%;animation:i-r calc(var(--k)*1.3s) calc(var(--k)*.9s) cubic-bezier(.15,.75,.3,1) both,i-drift 7s linear both}#intro .c2{left:5%;bottom:60%;width:min(25vw,124px);animation:i-l calc(var(--k)*1.4s) calc(var(--k)*.8s) cubic-bezier(.15,.75,.3,1) both,i-drift 5s linear both}
 #intro .t{left:0;right:0;top:15%;text-align:center;color:#fff;font:800 min(17vw,86px)/1 Gabarito,sans-serif;letter-spacing:-.03em}
 #intro .t span{display:inline-block;animation:i-t calc(var(--k)*.6s) calc(var(--k)*(1.05s + var(--i)*.055s)) cubic-bezier(.25,1.5,.45,1) both}
 #intro.nite .day,#intro.nite .dawn{display:none}#intro.nite{background:linear-gradient(#0d1740,#2a4a80 75%)}#intro.nite .st{animation:none}#intro.nite .sun{background:#eef0ff;box-shadow:0 0 60px 14px rgba(190,200,255,.35)}#intro.nite .c g{fill:#55689f}#intro.nite .c1 g:first-child{fill:#40528a}#intro.nite .hb path{fill:#235a62}#intro.nite .hf path{fill:#17424d}#intro.nite .hf path+path{fill:#102f3b}
 #intro.quick{--k:.85}
-@keyframes i-fade{to{opacity:1}}@keyframes i-dawn{0%{opacity:0}45%,70%{opacity:.95}100%{opacity:.95}}@keyframes i-gone{to{opacity:0}}
-@keyframes i-sun{from{transform:translateY(46vh)}}@keyframes i-up{from{transform:translateY(130%)}}@keyframes i-grow{from{transform:scaleY(0)}}
+@keyframes i-bye{to{opacity:0}}@keyframes i-sink{to{transform:translateY(55vh)}}@keyframes i-drift{to{translate:26px 0}}@keyframes i-fade{to{opacity:1}}@keyframes i-dawn{0%{opacity:0}45%,70%{opacity:.95}100%{opacity:.95}}@keyframes i-gone{to{opacity:0}}
+@keyframes i-sun{from{transform:translateY(calc(46vh + min(30vw,150px) + 100px))}}@keyframes i-up{from{transform:translateY(130%)}}@keyframes i-grow{from{transform:scaleY(0)}}
 @keyframes i-r{from{transform:translateX(75vw)}}@keyframes i-l{from{transform:translateX(-60vw)}}@keyframes i-t{from{transform:translateY(46px) scale(.6);opacity:0}}
 </style>
 <div id="intro" role="img" aria-label="SkyCast">
@@ -62,7 +65,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
   const e = document.getElementById('intro'), t = s.theme || 'phone', d = t === 'dark' || (t === 'phone' && (window.AndroidBars?.dark ? AndroidBars.dark() : matchMedia('(prefers-color-scheme:dark)').matches));
   e.classList.toggle('quick', !!s.intro); e.classList.toggle('nite', d); e.dataset.t0 = performance.now();
 }</script>
-<div id="sky"></div><div id="stars"></div><div id="wash" hidden></div><div id="orb"><svg viewBox="0 0 64 64" width="64" height="64"><path id="moon" fill="#eef0ff"/></svg></div><div id="shoot"></div><canvas id="gl" aria-hidden="true"></canvas>
+<div id="scene"><div id="sky"></div><div id="stars"></div><div id="orb"><svg viewBox="0 0 64 64" width="64" height="64"><path id="moon" fill="#eef0ff"/></svg></div><div id="shoot"></div><canvas id="gl" aria-hidden="true"></canvas>
 
 <style>
 #world{position:fixed;z-index:3;inset:0;display:flex;flex-direction:column;color:var(--ink);transition:color .4s;max-width:560px;margin:auto}
@@ -121,7 +124,7 @@ h1{font-size:32px;line-height:1.05;margin:2px 0 0;font-weight:700}
     </div>
     <div id="tabs"><button data-m="day">Day</button><button data-m="week">Week</button><button data-m="wind">Wind</button></div>
   </section>
-</main>
+</main></div>
 
 <style>
 #menu{--fg:#14203a;--fm:#56627a;--fld:#eef2f7}:root[data-theme=dark] #menu{--fg:#fff;--fm:#bcc5e6;--fld:#262d47}
@@ -139,10 +142,10 @@ h1{font-size:32px;line-height:1.05;margin:2px 0 0;font-weight:700}
 #menuX{position:absolute;right:12px;top:14px;width:44px;height:44px;display:grid;place-items:center}
 .me{display:flex;align-items:center;gap:14px}.me img{width:60px;height:60px;border-radius:15px}.me b{display:block;font-size:26px;line-height:1.1}.me span,.by,#menu small,#menu li span{color:var(--fm)}
 .by{margin:16px 0 14px;font-size:15px}.by strong{display:block;font-size:20px;color:var(--fg)}
-#menu details,.go{border-radius:18px;background:var(--fld);margin-top:8px}#menu summary{min-height:52px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:17px;cursor:pointer;list-style:none}#menu summary::-webkit-details-marker{display:none}
+#menu details,#menu .link{border-radius:18px;background:var(--fld);margin-top:8px}#menu summary{min-height:52px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:17px;cursor:pointer;list-style:none}#menu summary::-webkit-details-marker{display:none}
 #menu summary::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}#menu details[open] summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 #menu details p{margin:0;padding:0 18px 14px;font-size:15px;line-height:1.45}#menu ul{margin:0;padding:0 18px 12px;list-style:none}#menu li{padding:7px 0}#menu li a{display:block;color:inherit;font-weight:700;font-size:16px}#menu li span{font-size:14px}
-.go{display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 18px;color:inherit;text-decoration:none;font-weight:700;font-size:17px}.go svg{flex:none}.go small{display:block;font-size:14px;font-weight:500}
+#menu .link{display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 18px;color:inherit;text-decoration:none;font-weight:700;font-size:17px}#menu .link svg{flex:none}#menu .link small{display:block;font-size:14px;font-weight:500}
 @keyframes m-in{from{transform:translateX(102%)}}
 #look{position:absolute;right:44px;top:48px;z-index:8;width:200px;padding:6px;border-radius:20px;background:#fff;box-shadow:0 10px 34px rgba(10,16,40,.28);display:grid}
 #look button{min-height:46px;padding:0 14px;border-radius:14px;text-align:left;font-weight:600;display:flex;align-items:center;justify-content:space-between}
@@ -166,6 +169,7 @@ form{position:relative;display:flex;gap:8px;margin:12px 0 14px}
 .card canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:28px;pointer-events:none}.open{position:relative;flex:1;border-radius:28px;padding:14px 20px;text-align:left;display:flex;flex-direction:column;justify-content:center}
 .open b{font-size:24px;font-weight:700;line-height:1.1;max-width:50%;overflow-wrap:anywhere}.open span{font-size:15px;line-height:1.25;font-weight:600;max-width:46%}
 .open strong{font-size:46px;font-weight:800;line-height:1;letter-spacing:-.03em;margin-top:4px}.open small{font-size:14px;font-weight:600}
+.wait{position:absolute;right:14px;bottom:12px;padding:3px 11px;border-radius:12px;background:var(--card);opacity:.88;font-style:normal;font-size:13px;font-weight:600;pointer-events:none;z-index:1}
 .del{position:absolute;right:2px;top:2px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);z-index:4}.del::before{content:'';grid-area:1/1;width:34px;height:34px;border-radius:50%;background:var(--card);opacity:.55}.del svg{grid-area:1/1;position:relative}
 #places footer{margin:18px 4px 0;font-size:14px;color:var(--fm)}#places footer a{color:inherit}
 #fail{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 12px}#fail button{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:var(--fld);font-weight:700}
@@ -186,10 +190,10 @@ form{position:relative;display:flex;gap:8px;margin:12px 0 14px}
   <button id="menuX" aria-label="Close menu"><svg viewBox="0 0 20 20" width="18" height="18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
   <div class="me"><img alt="" src="data:image/png;base64,/*base64 vendor/icon.png*/"><div><b>SkyCast</b><span>Version {{VERSION}}</span></div></div>
   <p class="by">Created and published by<strong>Sudheer Mallula</strong></p>
-  <details name="m" open><summary>About</summary><p>SkyCast shows live weather acting on a small 3D model of the real place. Streets, buildings and water come from open map data. Rain, snow, wind and light follow the forecast.</p><p>Building heights that the map lacks, houses marked "estimated", trees, traffic and people are illustrative.</p><p>To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. Your phone looks up the town name. Your places are saved only on this phone.</p></details>
+  <details name="m" open><summary>About</summary><p>SkyCast shows live weather acting on a small 3D model of the real place. Streets, buildings and water come from open map data. Rain, snow, wind and light follow the forecast.</p><p>Building heights that the map lacks, houses marked "estimated", trees, traffic and people are illustrative.</p><p>To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. Your phone looks up the area name. Your places are saved only on this phone.</p></details>
   <details name="m"><summary>Credits</summary><ul><li><a href="https://open-meteo.com/">Open-Meteo</a><span>Live weather, place search and terrain heights (CC BY 4.0)</span></li><li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a><span>Streets, buildings, water and parks (ODbL)</span></li><li><a href="https://openfreemap.org/">OpenFreeMap</a><span>Free map tiles</span></li><li><a href="https://www.openmaptiles.org/">OpenMapTiles</a><span>Map tile design (CC BY 4.0)</span></li><li><a href="https://threejs.org/">three.js</a><span>3D graphics (MIT)</span></li><li><a href="https://fonts.google.com/specimen/Gabarito">Gabarito</a><span>Typeface by Naipe Foundry (OFL)</span></li><li><a href="https://x.com/faizanless/status/2135981887227392099">Faizan, @faizanless</a><span>The weather-diorama concept that inspired SkyCast</span></li></ul></details>
-  <a class="go" href="https://github.com/mallula/SkyCast"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>Source code<small>github.com/mallula/SkyCast</small></span></a>
-  <a class="go" href="https://github.com/mallula"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="8" r="4.2"/><path d="M4 20.5c1-4.4 4-6.4 8-6.4s7 2 8 6.4"/></svg><span>Sudheer on GitHub<small>github.com/mallula</small></span></a>
+  <a class="link" href="https://github.com/mallula/SkyCast"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>Source code<small>github.com/mallula/SkyCast</small></span></a>
+  <a class="link" href="https://github.com/mallula"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="8" r="4.2"/><path d="M4 20.5c1-4.4 4-6.4 8-6.4s7 2 8 6.4"/></svg><span>Sudheer on GitHub<small>github.com/mallula</small></span></a>
 </aside></div>
 <div id="toast" role="status" hidden><span id="toastT"></span><button id="toastB"></button></div>
 
