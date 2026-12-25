@@ -1,0 +1,8 @@
+# signing keys and builds never belong in the repository
+*.jks
+*.keystore
+*.apk
+*.idsig
+android/assets/index.html
+__pycache__/
+.DS_Store

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app">SkyCast</string><color name="sky">#4fa9ee</color><color name="launch">#14245e</color>
+<style name="App" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/launch</item><item name="android:statusBarColor">@color/launch</item><item name="android:navigationBarColor">@color/launch</item></style></resources>
