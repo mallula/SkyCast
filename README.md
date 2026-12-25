@@ -67,3 +67,7 @@ To load weather and maps, the app sends the location you view to Open-Meteo and 
 - 3D graphics: [three.js](https://threejs.org/) (MIT)
 - Typeface: [Gabarito](https://fonts.google.com/specimen/Gabarito) (OFL)
 - Inspired by a weather-diorama concept by [Faizan](https://x.com/faizanless/status/2135981887227392099)
+
+## Licence
+
+SkyCast is released under the [MIT licence](LICENSE), © 2026 Sudheer Mallula. The bundled [three.js](web/vendor/LICENSE-three.txt) and [Gabarito](web/vendor/LICENSE-gabarito.txt) keep their own licences, and the weather and map data keep the terms listed under Credits.
