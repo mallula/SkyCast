@@ -1,0 +1,56 @@
+Serving...
+Performing Incremental Install
+Success
+Install command complete in 1121 ms
+
+Serving...
+Performing Incremental Install
+Success
+Install command complete in 553 ms
+
+pictures after 12 run-as: package not debuggable: com.tinyweatherworlds.app
+island_me_day.webp
+island_me_dusk.webp
+island_me_night.webp
+
+menu sees ['SkyCast', 'SkyCast', 'Updated 3:03 AM']
+tap ^Menu$ Menu [924, 162, 1042, 282]
+tap ^(Add to home screen|Add automatically)$ Add to home screen [624, 2190, 1038, 2316]
+widgets on screen [('Kukatpally, 20°, Overcast', [57, 223, 1023, 809])]
+menu sees ['SkyCast', 'Kukatpally, 20°, Overcast', 'Home']
+menu sees ['SkyCast', 'SkyCast', 'Updated 3:03 AM']
+tap ^Menu$ Menu [924, 162, 1042, 282]
+tap ^(Add to home screen|Add automatically)$ Add to home screen [624, 2190, 1038, 2316]
+widgets on screen [('Kukatpally, 20°, Overcast', [57, 223, 1023, 809]), ('Tokyo, 7°, Overcast', [57, 851, 1023, 1437])]
+Widgets:
+  [0] id=2
+    host=HostId{user:0, app:10169, hostId:1024, pkg:com.google.android.apps.nexuslauncher}
+    provider=ProviderId{user:0, app:10192, cmp:ComponentInfo{com.tinyweatherworlds.app/com.tinyweatherworlds.app.SkyWidget}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@95e97c8
+    views=android.widget.RemoteViews@c35c061
+  [1] id=3
+    host=HostId{user:0, app:10169, hostId:1024, pkg:com.google.android.apps.nexuslauncher}
+    provider=ProviderId{user:0, app:10192, cmp:ComponentInfo{com.tinyweatherworlds.app/com.tinyweatherworlds.app.SkyWidget}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@95e97c8
+    views=android.widget.RemoteViews@f86a786
+ 
+Hosts:
+
+tap ^(?!Kukat).*, .*\u00b0 Tokyo, 7°, Overcast [57, 851, 1023, 1437]
+opened while running: []
+alive? 4516
+
+tap ^(?!Kukat).*, .*\u00b0 Tokyo, 7°, Overcast [57, 851, 1023, 1437]
+opened from closed: []
+regular job Running job [FORCED]
+
+name="wx 35.69,139.69"
+name="at me" value="1798254446099" /
+name="on2"
+name="wx me"
+name="on3"
+name="at 35.69,139.69" value="1798254510754" /
+
+INSTRUMENTATION_RESULT: result=ok
+INSTRUMENTATION_CODE: 0
+
