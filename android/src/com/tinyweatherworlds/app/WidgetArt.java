@@ -60,7 +60,8 @@ class WidgetArt {
         int many = q.cloud < .12 ? 0 : (int) Math.round(1 + q.cloud * 4.4); boolean day = q.day > .4; double g = Weather.clamp((q.cloud - .5) * 1.8);
         int base = day ? shade(0xffffff, 0xb4bfcd, g) : shade(0x5864a8, 0x454d7a, g), under = day ? shade(0xd4e2f3, 0x94a1b4, g) : shade(0x3c4684, 0x30365c, g); if (q.dusk > .5 && q.cloud < .85) { base = shade(base, 0xffc9b4, q.dusk * .5); under = shade(under, 0xd98f9a, q.dusk * .4); }
         float unit = Math.min(ih * .1f, 17 * d), from = wide ? Math.max(left, W * .52f) + unit * 1.6f : iy + ih * peak - words > unit * 3.4f ? W * .2f : W * .66f, span = W - unit * 1.8f - from; float top = wide ? H * .09f : from < W * .5f ? iy + ih * peak - unit * 3f : beside - unit; if (!wide && from > W * .5f) many = Math.min(many, 3);
-        for (int i = 0; i < many; i++) { float u = unit * (.75f + (i * .37f % 1) * .5f), x = from + span * ((i * .618f + .42f) % 1), y = top + u + (i * .53f % 1) * ih * .13f; cloud(x, y, u, base, under); }
+        from -= unit * 1.6f; span += unit * 3.2f; many = Math.min(many, Math.max(1, (int) (span / (unit * 3.2f)))); float each = span / many; // each cloud has its own stretch of sky, so none touch
+        for (int i = 0; i < many; i++) { float u = Math.min(unit, each / 3.7f) * (.8f + (i * .37f % 1) * .3f); cloud(from + each * (i + .5f), top + u + (i % 2) * u * .8f, u, base, under); }
         if (q.fog > 0) { p.setShader(new LinearGradient(0, iy + ih * .3f, 0, iy + ih, 0x00ffffff, day ? 0xc8eef2f6 : 0x907c86b4, Shader.TileMode.CLAMP)); c.drawRect(0, iy + ih * .3f, W, H, p); p.setShader(null); }
         if (q.dust > .05) { p.setColor(day ? 0xffe2aa68 : 0xff5a3a34); p.setAlpha((int) (105 * q.dust)); c.drawRect(0, 0, W, H, p); p.setAlpha(255); }
         float x0 = ix + iw * .04f, w = Math.min(W, ix + iw * .98f) - x0, y0 = wide ? top + unit * 1.6f : Math.max(words, top + unit), h = iy + ih * .82f - y0;

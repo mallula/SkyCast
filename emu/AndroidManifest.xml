@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tinyweatherworlds.test"><uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/><application android:label="t"/><instrumentation android:name="com.tinyweatherworlds.app.Sheet" android:targetPackage="com.tinyweatherworlds.app"/></manifest>

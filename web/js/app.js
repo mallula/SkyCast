@@ -276,23 +276,36 @@ function init3d() {
 }
 const wKey = p => 'real' + p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
 let openAt = -9;
-// Clouds keep their size and drift along level lanes. The part over a building is see-through; near the forecast text a cloud fades out.
-// In a card they stay left of the remove button.
+// Clouds keep their size. Where a tall tower reaches one, the part over the building is see-through.
+// In a card they stay left of the remove button. Every cloud has a patch of open sky to itself, above the roofs and clear of the words, and wanders only inside it. So clouds
+// never touch each other, sit on the houses or get cut off by the edge of the screen.
+function roofs(W) { // how high most buildings near the rim stand
+  if (W.roof != null) return W.roof; const y = [];
+  W.g.traverse(o => { const a = o.isMesh && !W.clouds.includes(o) && o.geometry.attributes.position; if (!a || a.count < 4000) return; for (let i = 0; i < a.count; i += 11) { const r = Math.hypot(a.getX(i), a.getZ(i)); if (r > 3.6 && r < 6 && a.getY(i) > .15) y.push(a.getY(i)); } });
+  y.sort((a, b) => a - b); return W.roof = y.length ? Math.min(2.4, y[Math.floor(y.length * .93)]) : .8;
+}
+function patches(W, box, need, ppu) { // [centre x, centre y, half width, room to wander], most important first
+  const el = W.real ? .56 : .47, D = need / (2 * Math.tan(camera.fov * Math.PI / 360)), h = roofs(W) - 1.3, rim = 5.4;
+  const line = box.top + box.height / 2 - (rim * Math.sin(el) + h * Math.cos(el)) / (D + rim * Math.cos(el) - h * Math.sin(el)) * D * ppu, tall = .8; // a cloud is about .8 as high as it is half wide
+  if (!box.main) { const l = box.left + 8, r = box.left + box.width - 42, n = 3, k = (r - l) / n, R = Math.min(k * .4, 1.15 * ppu); return [1, 2, 0].map(i => [l + k * (i + .5), Math.max(R * .8 + 5, Math.min(line - R * .45, 12 + R * .8 + (i % 2) * R * .7)), R, k / 2 - R - 1]); }
+  const q = $('say').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents($('say')); const tx = Math.max(150, g.getBoundingClientRect().right) + 16, ty = q.bottom + 12, top = (mode === 'wind' ? $('dial').getBoundingClientRect().bottom : $('back').getBoundingClientRect().top) + 8, end = innerWidth - 12, low = line - 12;
+  const wide = end - tx, high = low - top, rows = high > 225 ? 3 : high > 130 ? 2 : high > 45 ? 1 : 0, row = high / Math.max(1, rows), big = Math.min(wide * .4, row / tall * .42, 58);
+  const column = [...Array(rows)].map((_, i) => { const R = big * [1, .8, .92][i]; return [(tx + end) / 2, top + row * (i + .5), R, wide / 2 - R]; });
+  const R = Math.min((low - ty) / tall * .5, 50), left = R > 17 ? [14 + R + 6, low - R * tall * .5, R, 6] : null, a = left && left[0] + R + 26, r = left && Math.min(R * .7, (tx - 12 - a) / 2), small = r > 15 ? [a + r, low - R * tall * .75, r, 3] : null;
+  return [column[0], left, column[2], column[1], small].filter(Boolean);
+}
 function clouds(W, w, t, box, need, age, az) {
   if (w.still) { W.clouds.forEach(c => { c.visible = false; }); return; } // the widget draws its own
   camera.updateMatrixWorld(); const sw = innerWidth, sh = innerHeight, ppu = sh / need, v = new THREE.Vector3(), who = box.main ? 'm' : 'c';
   // drift is added up step by step, so a change of wind changes the speed and never makes a cloud jump
-  W.drift = (W.drift || 0) + Math.min(.1, Math.max(0, t - (W.driftAt ?? t))) * (.004 + Math.min(1, w.wind / 60) * .016); W.driftAt = t;
-  let left = box.left + 6, right = box.left + box.width - 40, text = null; if (box.main) { const q = $('say').getBoundingClientRect(); left = 0; right = sw; text = { x: q.left + Math.min(q.width, 225), y: q.bottom, open: mode === 'wind' ? 182 : 66 }; }
-  const dist = need / (2 * Math.tan(camera.fov * Math.PI / 360)) / (box.main ? zoom : 1), F = dist - 8, dir = camera.getWorldDirection(new THREE.Vector3());
+  W.drift = (W.drift || 0) + Math.min(.1, Math.max(0, t - (W.driftAt ?? t))) * (.05 + Math.min(1, w.wind / 60) * .16); W.driftAt = t;
+  const dist = need / (2 * Math.tan(camera.fov * Math.PI / 360)) / (box.main ? zoom : 1), F = dist - 8, dir = camera.getWorldDirection(new THREE.Vector3()), at = patches(W, box, need, ppu);
   W.clouds.forEach((c, i) => {
-    const u = c.userData, size = u.s * (box.main ? .94 : .8) * (1 + w.cloud * .25), R = 1.3 * size * ppu, up = .72 * size * ppu, dn = .3 * size * ppu, f = (i * .618 + .12 + W.drift * (.85 + (i % 3) * .15)) % 1, lane = (i * .37 + .1) % 1;
-    const from = text && i % 3 === 0 ? text.x - 30 : text ? left - R : left + R * .5, x = from + f * ((text ? right + R : right - R) - from), y = text ? (i % 3 === 0 ? text.open + up + lane * 46 : text.y + 10 + up + lane * 52) : 8 + up + lane * box.height * .17;
-    let want = 1; if (text && y - up < text.y) want = Math.min(want, 1 - .95 * sm((text.x + R * .9 - x) / (R * .75)));
-    if (!text) want *= sm(Math.min(f, 1 - f) / .16) * sm((x - box.left + R * .3) / (R * .9));
-    const o = u[who] ??= { a: want }; o.a = Math.abs(o.a - want) < .004 ? want : mix(o.a, want, .07); // eased, never a pop
-    const a = o.a * sm((w.cloud * 1.15 - u.th + .1) / .22) * (box.main ? sm((age - .5) / .9) : 1); c.visible = a > .015; if (!c.visible) return;
-    v.set(x / sw * 2 - 1, 1 - y / sh * 2, .5).unproject(camera).sub(camera.position).normalize(); c.position.copy(camera.position).addScaledVector(v, F / v.dot(dir)); c.scale.setScalar(size * F / dist / (box.main ? zoom : 1)); c.rotation.y = az + Math.sin(u.a) * .3; c.material.opacity = a; c.solid.visible = a < .99; c.veil.material.opacity = a * .34; c.veil.material.color.copy(c.material.color); c.veil.material.emissive.copy(c.material.emissive); c.veil.material.emissiveIntensity = c.material.emissiveIntensity;
+    const u = c.userData, o = u[who] ??= { a: 0 }, s = at[i], ease = o.x == null || t - o.t > .5 ? 1 : .06; o.t = t;
+    if (s) { const x = s[0] + s[3] * Math.sin(W.drift + i * 2.4); o.x = mix(o.x ?? x, x, ease); o.y = mix(o.y ?? s[1], s[1], ease); o.R = mix(o.R ?? s[2], s[2], ease); }
+    const want = s ? 1 : 0; o.a = ease === 1 || Math.abs(o.a - want) < .004 ? want : mix(o.a, want, .07); // eased, never a pop
+    const a = o.a * sm((w.cloud * 1.15 - u.th + .1) / .22) * (box.main ? sm((age - .9) / .9) : 1); c.visible = a > .015; if (!c.visible) return; const size = o.R / 1.3 / ppu;
+    v.set(o.x / sw * 2 - 1, 1 - o.y / sh * 2, .5).unproject(camera).sub(camera.position).normalize(); c.position.copy(camera.position).addScaledVector(v, F / v.dot(dir)); c.scale.setScalar(size * F / dist / (box.main ? zoom : 1)); c.rotation.y = az + Math.sin(u.a) * .3; c.material.opacity = a; c.solid.visible = a < .99; c.veil.material.opacity = a * .34; c.veil.material.color.copy(c.material.color); c.veil.material.emissive.copy(c.material.emissive); c.veil.material.emissiveIntensity = c.material.emissiveIntensity;
   });
 }
 function put(id, w) { worlds[id] = w; w.id = id; w.born = clock; w.g.visible = false; scene.add(w.g); const k = Object.keys(worlds).filter(k => k.startsWith('real')); if (k.length > 8) drop(k.sort((a, b) => (worlds[a].seen || 0) - (worlds[b].seen || 0))[0]); return w; }
