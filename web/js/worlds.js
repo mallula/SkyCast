@@ -148,18 +148,15 @@ function particles(kind, n) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); g.setAttribute('q', new T.Float32BufferAttribute(c, 4)); g.setIndex(ix);
   const m = new T.Mesh(g, new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide,
-    uniforms: { amt: { value: 0 }, col: { value: new T.Color('#fff') }, op: { value: 1 }, src: { value: [...Array(6)].map(() => new T.Vector4(0, 0, .1, 1)) }, ph: { value: [0, 0, 0, 0, 0, 0] }, uTime: U.uTime, uWind: U.uWind },
-    vertexShader: `attribute vec4 q; uniform float amt,uTime,ph[6]; uniform vec4 src[6]; uniform vec2 uWind; varying vec2 uvv; varying float fade;
+    uniforms: { amt: { value: 0 }, col: { value: new T.Color('#fff') }, op: { value: 1 }, deck: { value: new T.Vector3(.6, 0, 1) }, ph: { value: 0 }, uTime: U.uTime, uWind: U.uWind },
+    vertexShader: `attribute vec4 q; uniform float amt,uTime,ph; uniform vec3 deck; uniform vec2 uWind; varying vec2 uvv; varying float fade;
       void main(){ vec3 p=position; float H=7., y; uvv=vec2(q.x,q.y*2.-1.); fade=1.;
       ${kind !== 'dust' ? `
-        // Every drop belongs to one cloud. It starts inside that cloud, as seen on screen, and falls to the ground under it.
-        float pick=fract(q.w*61.7+p.x*.91), u=fract(p.x*7.13+p.z*3.71)*2.-1., e=fract(p.z*5.31-p.x*2.17)*2.-1.; vec4 S=src[0]; float T=ph[0];
-        for(int i=0;i<6;i++){ if(pick<src[i].w){ S=src[i]; T=ph[i]; break; } }
-        mat4 P=projectionMatrix; vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz, o=(viewMatrix*vec4(0.,.12,0.,1.)).xyz, away=vec3(0.,up.z,-up.y), g=o; float A=P[1][1], B=P[2][1]+S.y, X=S.x+u*S.z, h=0., r=0.;
-        for(int i=0;i<2;i++){ g=o+away*(i==0?0.:e*sqrt(max(0.,29.-r*r))); h=-(A*g.y+B*g.z)/(A*up.y+B*up.z); r=-(g.z+h*up.z)*(X+P[2][0])/P[0][0]; }
-        float s=fract(p.y+T*(1.+q.z*.35)), k=clamp(dot(uWind,vec2(viewMatrix[0][0],viewMatrix[2][0]))*${kind === 'rain' ? '.5' : '.8'},-.6,.6); y=h*(1.-s);
-        float x=r+(k*h+u*.35)*s, land=r+k*h+u*.35; vec3 c=g+up*y; c.x=x; fade=1.-smoothstep(5.3,5.7,length(vec2(land,dot(g-o,away))));
-        ${kind === 'rain' ? 'vec4 v=vec4(c+(up-vec3(k,0.,0.))*q.y*min(.45+q.z*.35,h-y),1.); v.x+=q.x*.013;'
+        // Drops land evenly on the whole island. Each starts inside the cloud bank, straight above as seen on screen.
+        mat4 P=projectionMatrix; vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz, g=(viewMatrix*vec4(p.x*.97,.12,p.z*.97,1.)).xyz; float A=P[1][1], B=P[2][1]+deck.x, h=max(.3,-(A*g.y+B*g.z)/(A*up.y+B*up.z));
+        float X=(P[0][0]*g.x+P[2][0]*g.z)/-g.z, k=clamp(dot(uWind,vec2(viewMatrix[0][0],viewMatrix[2][0])),-.7,.7)*${kind === 'rain' ? '.28' : '.4'}*deck.z, from=clamp(X-k,deck.y-deck.z,deck.y+deck.z);
+        float s=fract(p.y+ph*(1.+q.z*.35)); y=h*(1.-s) ${kind === 'rain' ? '+q.y*min(.45+q.z*.35,h*s)' : ''}; vec3 c=g+up*y; c.x=-c.z*(mix(X,from,y/h)+P[2][0])/P[0][0];
+        ${kind === 'rain' ? 'vec4 v=vec4(c,1.); v.x+=q.x*.013;'
         : 'c.x+=sin(uTime*.9+q.z*40.)*.2*min(1.,s*4.); vec4 v=vec4(c,1.); v.xy+=vec2(q.x,q.y*2.-1.)*(.035+q.z*.04);'}`
       : `y=pow(p.y,1.6)*4.; vec2 d=normalize(uWind+vec2(.0001)); float k=fract(q.z+uTime*(.05+length(uWind)*.35))*2.-1.; vec2 side=vec2(-d.y,d.x);
         vec2 xz=d*k*5.8+side*dot(p.xz,side); vec3 w=vec3(xz.x,y+sin(uTime+q.z*20.)*.15,xz.y); fade=(1.-k*k)*step(length(xz),5.9); vec4 v=viewMatrix*vec4(w,1.); v.xy+=vec2(q.x*3.,q.y*2.-1.)*(.03+q.z*.13);`}
@@ -237,15 +234,15 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 
 function base() {
   const g = new T.Group(), w = { g, halos: [], lamps: [], signs: [], clouds: [], up: [] };
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 11; i++) { // up to five on a dry day, all of them as one bank when it rains or snows
     // Each cloud is drawn twice: once solid behind the whole city, so it fills only open sky, and once in front as a
     // see-through veil, so just the part that crosses a building turns translucent.
     const c = cloudMesh(), back = m => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z = gl_Position.w*(.9985+.0014*gl_Position.z/gl_Position.w);'); }; return m; };
     const mat = () => new T.MeshStandardMaterial({ color: '#fff', roughness: 1, transparent: true, depthFunc: T.LessEqualDepth }), hide = () => new T.MeshBasicMaterial({ colorWrite: false, transparent: true }), add = (m, o) => { const q = new T.Mesh(c.geometry, m); q.renderOrder = o; c.add(q); return q; };
     c.material = back(mat()); c.receiveShadow = c.castShadow = false; c.renderOrder = 3 + i * .02 + .005; c.solid = add(back(hide()), 3 + i * .02); add(hide(), 4 + i * .02); c.veil = add(mat(), 4 + i * .02 + .005);
-    c.userData = { a: i * 1.05 + rnd(.5), r: 2.6 + rnd(2.4), y: 6 + rnd(1.5), s: .75 + rnd(.55), th: i / 7 }; g.add(c); w.clouds.push(c);
+    c.userData = { a: i * 1.05 + rnd(.5), r: 2.6 + rnd(2.4), y: 6 + rnd(1.5), s: .75 + rnd(.55), th: Math.min(i, 5) / 7 }; g.add(c); w.clouds.push(c);
   }
-  w.rain = particles('rain', 650); w.snow = particles('snow', 700); w.dust = particles('dust', 420); g.add(w.rain, w.snow, w.dust);
+  w.rain = particles('rain', 900); w.snow = particles('snow', 900); w.dust = particles('dust', 420); g.add(w.rain, w.snow, w.dust);
   const sh = new T.Mesh(new T.PlaneGeometry(15, 15), new T.MeshBasicMaterial({ map: dot, color: '#10163a', transparent: true, opacity: .4, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = -4.6; g.add(sh);
   return w;
 }

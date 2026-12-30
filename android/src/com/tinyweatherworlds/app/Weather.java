@@ -51,6 +51,7 @@ class Weather {
             double rate = 3600 / c.optDouble("interval", 900), k = Math.max(0, 1 - Math.abs(H - clock(c.getString("time"))) / 1.2);
             w.rain = amount(mix(val(w.rains, H), (c.optDouble("rain", 0) + c.optDouble("showers", 0)) * rate, k)); w.snow = amount(mix(val(w.snows, H), c.optDouble("snowfall", 0) * rate, k));
             w.temp = mix(val(t, H), c.getDouble("temperature_2m"), k); w.cloud = mix(val(cl, H), c.optDouble("cloud_cover", 0), k) / 100; w.wind = c.optDouble("wind_speed_10m", 0);
+            w.cloud = Math.max(w.cloud, smooth(Math.max(w.rain, w.snow) / .1) * .92); // while it rains or snows the sky is covered
             w.dust = dusty(val(w.dusts, H)); w.depth = val(list(h, "snow_depth"), H) * 100;
             int now1 = (int) code[(int) Math.min(code.length - 1, Math.round(H))]; w.fog = now1 == 45 || now1 == 48 ? 1 : 0; w.storm = now1 >= 95;
             w.hi = list(d, "temperature_2m_max")[w.today]; w.lo = list(d, "temperature_2m_min")[w.today];
