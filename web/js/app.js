@@ -432,6 +432,20 @@ async function addWidget(p) { // the pictures come first, so the widget looks ri
   if (!PHONE.addWidget(keyOf(p))) return note(how); await rest(1500); if (document.hasFocus() && !document.hidden) note(`Nothing appeared? ${how}`);
 }
 function widgetList() { $('wList').replaceChildren(...PLACES.map(p => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); n.textContent = p.name; s.textContent = p.me ? 'Your location' : p.sub; b.append(n, s); b.onclick = () => addWidget(p); return b; })); $('wNone').hidden = PLACES.length > 0; }
+// ---------- updates: the Android side finds, checks and installs them ----------
+const UP = window.AndroidBars?.updateState ? AndroidBars : null; let told2 = '';
+window.skyUpdate = () => {
+  if (!UP) return; const s = JSON.parse(UP.updateState()), v = s.ready; $('uAuto').checked = s.auto; $('burger').classList.toggle('new', !!v); $('uGo').disabled = false; $('uGo').textContent = v ? 'Update now' : 'Check now';
+  $('uText').textContent = s.problem === 'failed' ? 'The update could not be installed. Please try again.' : v ? `SkyCast ${v} is ready. ${s.auto && s.alone ? 'It installs by itself after you leave the app.' : s.alone ? '' : 'Your phone will ask you to allow it.'}`
+    : s.problem === 'refused' ? 'The latest release is not signed by the maker of this app, so it was not installed.' : s.problem === 'offline' ? 'Could not check for updates. Please try again later.' : s.checked ? `You have the latest version, ${s.version}.` : `You have version ${s.version}.`;
+  if (v && v !== told2 && !playingIntro && $('menu').hidden && $('toast').hidden) { told2 = v; note(`SkyCast ${v} is ready`, 'Update', () => UP.updateNow()); }
+};
+function updates() {
+  $('uBox').hidden = !UP; if (!UP) return;
+  $('uGo').onclick = () => { if ($('uGo').textContent === 'Update now') { UP.updateNow(); return; } $('uGo').disabled = true; $('uText').textContent = 'Checking for updates'; UP.updateCheck(); };
+  $('uAuto').onchange = () => UP.updateAuto($('uAuto').checked);
+  const v = JSON.parse(UP.updateState()).version, old = store.ver; store.ver = v; save(); skyUpdate(); setTimeout(() => { if (old && old !== v) note(`Updated to SkyCast ${v}`); else skyUpdate(); }, 5500);
+}
 window.skyOpen = k => { if (moving) { setTimeout(skyOpen, 500, k); return; } const p = PLACES.find(p => keyOf(p) === k); menu(false); look(false); $('q').value = ''; results(null); if (p) { show('world', p); if (!playingIntro) arrive(); } };
 
 function step(dt) {
@@ -492,7 +506,7 @@ let barKey = ''; function bars(v = view) { // tint Android's status and navigati
   let s; if (playingIntro) { const q = intro.classList.contains('nite'); s = q ? [[13, 23, 64], [16, 47, 59]] : [[20, 36, 94], [63, 138, 53]]; } /* fixed colours: recolouring the bars makes the scene stutter */ else if (v === 'world') { const q = wx(cur, cur.H); s = [shade(sky(cur, q))[0], horizon(cur, q)]; } else { const c = getComputedStyle($('places')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number); s = [c, c]; }
   const n = s.map(c => c.reduce((a, v) => a * 256 + Math.round(v), 0)), k = n.join(); if (k === barKey) return; barKey = k; window.AndroidBars?.set(n[0], n[1], lum(s[0]) > .24, lum(s[1]) > .24);
 } setInterval(() => { if (!moving) bars(); }, 120);
-$('wBox').hidden = !PHONE; tellWidget(); const asked1 = new URLSearchParams(location.search).get('place');
+$('wBox').hidden = !PHONE; tellWidget(); updates(); const asked1 = new URLSearchParams(location.search).get('place');
 const first = PLACES.find(p => keyOf(p) === asked1) || PLACES.find(p => p.me) || (store.denied && PLACES.find(p => keyOf(p) === store.last)); first ? show('world', first) : show('places');
 refresh();
 // ---------- opening scene: ends once the first island is ready, or after a short wait; a tap skips it ----------

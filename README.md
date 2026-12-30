@@ -25,6 +25,7 @@ Created and published by **Sudheer Mallula** ([@mallula](https://github.com/mall
 - Rain and snow that fall over the whole place from one bank of cloud, with separate drifting clouds in dry weather
 - Fog, dust, thunderstorms, rainbows, seasons and the real moon phase
 - Light mode, dark mode, or the same as the phone
+- Updates itself from this repository's Releases page
 - No account and no API key
 
 Building heights that the map lacks, houses marked "estimated", trees, traffic and people are illustrative.
@@ -32,6 +33,10 @@ Building heights that the map lacks, houses marked "estimated", trees, traffic a
 ## Install
 
 You need Android 7 or later. On your phone, download `skycast.apk` from the [latest release](https://github.com/mallula/SkyCast/releases/latest) and open it. Allow installs from that source if the phone asks. A newer version installs over the old one and keeps your places.
+
+### Updates
+
+From version 1.18, SkyCast looks for a new release when you open it and about twice a day. It downloads a newer `skycast.apk`, checks that it is signed with the same key, and shows **Update**. The first time, Android asks you to allow SkyCast to install apps. After that, on Android 12 or later, updates usually install by themselves soon after you leave the app; older versions ask each time. To turn this off or check by hand, open the menu and tap **Updates**.
 
 ### Add the widget
 
@@ -56,7 +61,7 @@ Keep that key out of the repository. Android accepts an update only if it is sig
 
 ### Build on GitHub
 
-The [Build APK](.github/workflows/build-apk.yml) workflow builds the app after every change to it. To start it by hand, open **Actions**, **Build APK**, **Run workflow**. The APK is attached to the finished run; tick **Also publish a release with the APK**, or push a version tag, to also put it on the Releases page. The tag must match `versionName` in `android/AndroidManifest.xml`, and a version can be published only once, so raise `versionCode` and `versionName` first.
+The [Build APK](.github/workflows/build-apk.yml) workflow builds the app after every change to it. To start it by hand, open **Actions**, **Build APK**, **Run workflow**. The APK is attached to the finished run; tick **Also publish a release with the APK**, or push a version tag, to also put it on the Releases page. The tag must match `versionName` in `android/AndroidManifest.xml`, and a version can be published only once, so raise `versionCode` and `versionName` first. Installed copies update to whatever release GitHub marks as latest. In a fork, change `RELEASES` in `Updater.java` to your own repository.
 
 To sign with your own key, add two repository secrets under **Settings**, **Secrets and variables**, **Actions**:
 
@@ -73,14 +78,14 @@ Without them, the APK gets a test signature and publishing is refused. In a fork
 | `web/js/worlds.js` | 3D building blocks, weather effects and stand-in islands |
 | `web/js/map.js` | Reads map tiles and builds the real place |
 | `web/js/app.js` | Live data, screens, clouds, camera and controls |
-| `android/` | Small Android app that shows the page and handles location. `SkyWidget`, `WidgetJob`, `WidgetArt` and `Weather` are the home screen widget |
+| `android/` | Small Android app that shows the page and handles location. `SkyWidget`, `WidgetJob`, `WidgetArt` and `Weather` are the home screen widget; `Updater`, `UpdateJob` and `UpdateReceiver` install new releases |
 | `build.py` | Packs `web/` into one page |
 | `build.sh` | Builds and signs the APK |
 | `.github/workflows/` | Builds and publishes the APK on GitHub |
 
 ## Privacy
 
-To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. The phone's own geocoder looks up the area name. A widget asks Open-Meteo for its place's weather about every half hour. Saved places stay on the phone.
+To load weather and maps, the app sends the location you view to Open-Meteo and OpenFreeMap. The phone's own geocoder looks up the area name. A widget asks Open-Meteo for its place's weather about every half hour. To look for updates, the app contacts GitHub, unless you turn that off. Saved places stay on the phone.
 
 ## Credits
 

@@ -18,16 +18,18 @@ import java.util.List;
 import java.util.Locale;
 import org.json.JSONObject;
 
-/** Shows the bundled page. Only weather requests leave the phone; links open in the browser. */
+/** Shows the bundled page. Weather, maps and updates come from the internet; links open in the browser. */
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/index.html";
     static final String FINE = Manifest.permission.ACCESS_FINE_LOCATION, COARSE = Manifest.permission.ACCESS_COARSE_LOCATION;
+    static volatile boolean showing; // on screen right now
+    private static MainActivity current;
     WebView web;
     GeolocationPermissions.Callback geo;
     String geoOrigin;
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b); current = this; Updater.schedule(this); look(false);
         web = new WebView(this);
         setContentView(web);
         web.setBackgroundColor(isNight() ? 0xff0d1740 : 0xff14245e); // no white flash before the opening scene
@@ -97,9 +99,27 @@ public class MainActivity extends Activity {
         if (at != null) web.evaluateJavascript("window.skyOpen && skyOpen(" + JSONObject.quote(at) + ")", null);
     }
 
+    @Override protected void onStart() { super.onStart(); showing = true; }
+    @Override protected void onStop() { showing = false; super.onStop(); if (!isChangingConfigurations()) Updater.left(this); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() {
+        super.onResume(); web.onResume(); look(false);
+        if (System.currentTimeMillis() - Updater.prefs(this).getLong("wanted", 0) < 600000) { Updater.prefs(this).edit().remove("wanted").apply(); if (Updater.allowed(this)) update(); } // back from the permission screen
+    }
+    @Override protected void onDestroy() { if (current == this) current = null; web.destroy(); super.onDestroy(); }
+
+    // ---------- updates ----------
+    /** Tells the page that something about updates changed. */
+    static void updateChanged() {
+        final MainActivity a = current; if (a == null) return;
+        a.runOnUiThread(new Runnable() { @Override public void run() { if (!a.isDestroyed()) a.web.evaluateJavascript("window.skyUpdate && skyUpdate()", null); } });
+    }
+    void look(final boolean now) { new Thread(new Runnable() { @Override public void run() { Updater.check(MainActivity.this, now); updateChanged(); } }).start(); }
+    void update() {
+        if (Updater.allowed(this)) { new Thread(new Runnable() { @Override public void run() { Updater.install(MainActivity.this); } }).start(); return; }
+        Updater.prefs(this).edit().putLong("wanted", System.currentTimeMillis()).commit();
+        try { startActivity(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + getPackageName()))); } catch (Exception e) { Updater.failed(this); }
+    }
 
     /** Lets the page tint the system bars to match its sky. */
     class Bars {
@@ -132,6 +152,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String widgetKeys() { StringBuilder b = new StringBuilder(); for (String k : SkyWidget.shown(MainActivity.this)) b.append(k).append('\n'); return b.toString(); }
         /** Asks the home screen to add a widget for a place. */
         @JavascriptInterface public boolean addWidget(String key) { return SkyWidget.pin(MainActivity.this, key); }
+        /** Version, waiting update and settings, as JSON. */
+        @JavascriptInterface public String updateState() { return Updater.state(MainActivity.this); }
+        @JavascriptInterface public void updateCheck() { look(true); }
+        @JavascriptInterface public void updateNow() { runOnUiThread(new Runnable() { @Override public void run() { update(); } }); }
+        @JavascriptInterface public void updateAuto(boolean on) { Updater.prefs(MainActivity.this).edit().putBoolean("auto", on).commit(); Updater.schedule(MainActivity.this); if (on) look(true); }
         String q(String s) { return JSONObject.quote(s == null ? "" : s); }
         @JavascriptInterface public void set(final int top, final int bottom, final boolean lightTop, final boolean lightBottom) {
             runOnUiThread(new Runnable() {
