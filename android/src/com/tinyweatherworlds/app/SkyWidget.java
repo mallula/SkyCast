@@ -41,7 +41,7 @@ public class SkyWidget extends AppWidgetProvider {
     @Override public void onUpdate(final Context c, AppWidgetManager m, int[] ids) { later(c, true); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { later(c, false); }
     @Override public void onDeleted(Context c, int[] ids) { SharedPreferences.Editor e = prefs(c).edit(); for (int id : ids) e.remove("on" + id); e.apply(); }
-    @Override public void onDisabled(Context c) { ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancelAll(); }
+    @Override public void onDisabled(Context c) { JobScheduler j = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE); j.cancel(NOW); j.cancel(REGULAR); }
 
     private void later(final Context c, final boolean check) {
         final PendingResult r = goAsync();
