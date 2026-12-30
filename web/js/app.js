@@ -294,19 +294,29 @@ function patches(W, box, need, ppu) { // [centre x, centre y, half width, room t
   const R = Math.min((low - ty) / tall * .5, 50), left = R > 17 ? [14 + R + 6, low - R * tall * .5, R, 6] : null, a = left && left[0] + R + 26, r = left && Math.min(R * .7, (tx - 12 - a) / 2), small = r > 15 ? [a + r, low - R * tall * .75, r, 3] : null;
   return [column[0], left, column[2], column[1], small].filter(Boolean);
 }
+function pour(W, who) { // tells the rain, the snow and the lightning where the clouds are
+  const P = camera.projectionMatrix.elements, V = camera.matrixWorldInverse.elements, sw = innerWidth, sh = innerHeight, uy = V[5], uz = V[6], y0 = V[13] + .12 * uy, z0 = V[14] + .12 * uz, list = W.clouds.map(c => c.userData[who]); let sum = 0, most = 0;
+  list.forEach(o => {
+    if (!(o.now > .01)) { o.share = 0; return; } o.X = o.x / sw * 2 - 1; o.Y = 1 - (o.y + o.R * .1) / sh * 2; const b = P[9] + o.Y; o.h = Math.max(.5, -(P[5] * y0 + b * z0) / (P[5] * uy + b * uz)); o.r = -(z0 + o.h * uz) * (o.X + P[8]) / P[0];
+    o.rain = (o.rain + o.dt * 7.7 / o.h) % 1000; o.snow = (o.snow + o.dt * .75 / o.h) % 1000; o.share = o.now * o.R * o.h; sum += o.share; most = Math.max(most, o.now); // a higher cloud needs more drops for the same rain
+  });
+  for (const [m, k] of [[W.rain, 'rain'], [W.snow, 'snow']]) { const u = m.material.uniforms; let run = 0; u.amt.value *= most; list.forEach((o, i) => { run += o.share / (sum || 1); u.src.value[i].set(o.X || 0, o.Y || 0, o.share ? o.R * .8 / sw * 2 : 0, o.share ? run : -1); u.ph.value[i] = o[k]; }); }
+  const near = list.filter(o => o.share && Math.abs(o.r) < 4.2).sort((a, b) => a.h - b.h); W.bolts?.forEach((b, i) => { const o = near[i % near.length]; if (!o) return; const k = o.h / 7; b.position.set(V[0] * o.r, 0, V[8] * o.r); b.scale.set(1, k, 1); });
+}
 function clouds(W, w, t, box, need, age, az) {
   if (w.still) { W.clouds.forEach(c => { c.visible = false; }); return; } // the widget draws its own
   camera.updateMatrixWorld(); const sw = innerWidth, sh = innerHeight, ppu = sh / need, v = new THREE.Vector3(), who = box.main ? 'm' : 'c';
   // drift is added up step by step, so a change of wind changes the speed and never makes a cloud jump
   W.drift = (W.drift || 0) + Math.min(.1, Math.max(0, t - (W.driftAt ?? t))) * (.05 + Math.min(1, w.wind / 60) * .16); W.driftAt = t;
-  const dist = need / (2 * Math.tan(camera.fov * Math.PI / 360)) / (box.main ? zoom : 1), F = dist - 8, dir = camera.getWorldDirection(new THREE.Vector3()), at = patches(W, box, need, ppu);
+  const dist = need / (2 * Math.tan(camera.fov * Math.PI / 360)) / (box.main ? zoom : 1), F = dist - 8, dir = camera.getWorldDirection(new THREE.Vector3()), at = patches(W, box, need, ppu), cover = Math.max(w.cloud, sm(Math.max(w.rain, w.snow) / .12) * .6); // no rain without clouds
   W.clouds.forEach((c, i) => {
-    const u = c.userData, o = u[who] ??= { a: 0 }, s = at[i], ease = o.x == null || t - o.t > .5 ? 1 : .06; o.t = t;
+    const u = c.userData, o = u[who] ??= { a: 0, rain: 0, snow: 0 }, s = at[i], gap = t - (o.t ?? t), ease = o.x == null || gap > .5 ? 1 : .06; o.dt = Math.min(.25, Math.max(0, gap)); o.t = t;
     if (s) { const x = s[0] + s[3] * Math.sin(W.drift + i * 2.4); o.x = mix(o.x ?? x, x, ease); o.y = mix(o.y ?? s[1], s[1], ease); o.R = mix(o.R ?? s[2], s[2], ease); }
     const want = s ? 1 : 0; o.a = ease === 1 || Math.abs(o.a - want) < .004 ? want : mix(o.a, want, .07); // eased, never a pop
-    const a = o.a * sm((w.cloud * 1.15 - u.th + .1) / .22) * (box.main ? sm((age - .9) / .9) : 1); c.visible = a > .015; if (!c.visible) return; const size = o.R / 1.3 / ppu;
+    const a = o.now = o.a * sm((cover * 1.15 - u.th + .1) / .22) * (box.main ? sm((age - .9) / .9) : 1); c.visible = a > .015; if (!c.visible) return; const size = o.R / 1.3 / ppu;
     v.set(o.x / sw * 2 - 1, 1 - o.y / sh * 2, .5).unproject(camera).sub(camera.position).normalize(); c.position.copy(camera.position).addScaledVector(v, F / v.dot(dir)); c.scale.setScalar(size * F / dist / (box.main ? zoom : 1)); c.rotation.y = az + Math.sin(u.a) * .3; c.material.opacity = a; c.solid.visible = a < .99; c.veil.material.opacity = a * .34; c.veil.material.color.copy(c.material.color); c.veil.material.emissive.copy(c.material.emissive); c.veil.material.emissiveIntensity = c.material.emissiveIntensity;
   });
+  if (w.rain > .01 || w.snow > .01) pour(W, who);
 }
 function put(id, w) { worlds[id] = w; w.id = id; w.born = clock; w.g.visible = false; scene.add(w.g); const k = Object.keys(worlds).filter(k => k.startsWith('real')); if (k.length > 8) drop(k.sort((a, b) => (worlds[a].seen || 0) - (worlds[b].seen || 0))[0]); return w; }
 function drop(id) { const w = worlds[id]; if (!w) return; delete worlds[id]; scene.remove(w.g); w.g.traverse(o => { if (o.isSprite) return; o.geometry?.dispose(); }); w.free?.(); PLACES.forEach(p => { if (wKey(p) === id) { p.mapBusy = null; p.across = 0; } }); }

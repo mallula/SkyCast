@@ -148,13 +148,19 @@ function particles(kind, n) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); g.setAttribute('q', new T.Float32BufferAttribute(c, 4)); g.setIndex(ix);
   const m = new T.Mesh(g, new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide,
-    uniforms: { amt: { value: 0 }, col: { value: new T.Color('#fff') }, op: { value: 1 }, uTime: U.uTime, uWind: U.uWind },
-    vertexShader: `attribute vec4 q; uniform float amt,uTime; uniform vec2 uWind; varying vec2 uvv; varying float fade;
+    uniforms: { amt: { value: 0 }, col: { value: new T.Color('#fff') }, op: { value: 1 }, src: { value: [...Array(6)].map(() => new T.Vector4(0, 0, .1, 1)) }, ph: { value: [0, 0, 0, 0, 0, 0] }, uTime: U.uTime, uWind: U.uWind },
+    vertexShader: `attribute vec4 q; uniform float amt,uTime,ph[6]; uniform vec4 src[6]; uniform vec2 uWind; varying vec2 uvv; varying float fade;
       void main(){ vec3 p=position; float H=7., y; uvv=vec2(q.x,q.y*2.-1.); fade=1.;
-      ${kind === 'rain' ? `y=H*(1.-fract(p.y+uTime*(1.1+q.z*.4))); vec3 w=vec3(p.x,y,p.z); vec3 d=vec3(-uWind.x*.9,1.,-uWind.y*.9);
-        w.xz-=uWind*(y-2.)*.5; vec4 v=viewMatrix*vec4(w+d*q.y*(.45+q.z*.35),1.); v.x+=q.x*.013;`
-      : kind === 'snow' ? `float s=.09+q.z*.07; y=H*(1.-fract(p.y+uTime*s)); vec3 w=vec3(p.x+sin(uTime*.9+q.z*40.)*.25,y,p.z+cos(uTime*.7+q.z*30.)*.25);
-        w.xz-=uWind*(y-2.)*.7; vec4 v=viewMatrix*vec4(w,1.); v.xy+=vec2(q.x,q.y*2.-1.)*(.035+q.z*.04);`
+      ${kind !== 'dust' ? `
+        // Every drop belongs to one cloud. It starts inside that cloud, as seen on screen, and falls to the ground under it.
+        float pick=fract(q.w*61.7+p.x*.91), u=fract(p.x*7.13+p.z*3.71)*2.-1., e=fract(p.z*5.31-p.x*2.17)*2.-1.; vec4 S=src[0]; float T=ph[0];
+        for(int i=0;i<6;i++){ if(pick<src[i].w){ S=src[i]; T=ph[i]; break; } }
+        mat4 P=projectionMatrix; vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz, o=(viewMatrix*vec4(0.,.12,0.,1.)).xyz, away=vec3(0.,up.z,-up.y), g=o; float A=P[1][1], B=P[2][1]+S.y, X=S.x+u*S.z, h=0., r=0.;
+        for(int i=0;i<2;i++){ g=o+away*(i==0?0.:e*sqrt(max(0.,29.-r*r))); h=-(A*g.y+B*g.z)/(A*up.y+B*up.z); r=-(g.z+h*up.z)*(X+P[2][0])/P[0][0]; }
+        float s=fract(p.y+T*(1.+q.z*.35)), k=clamp(dot(uWind,vec2(viewMatrix[0][0],viewMatrix[2][0]))*${kind === 'rain' ? '.5' : '.8'},-.6,.6); y=h*(1.-s);
+        float x=r+(k*h+u*.35)*s, land=r+k*h+u*.35; vec3 c=g+up*y; c.x=x; fade=1.-smoothstep(5.3,5.7,length(vec2(land,dot(g-o,away))));
+        ${kind === 'rain' ? 'vec4 v=vec4(c+(up-vec3(k,0.,0.))*q.y*min(.45+q.z*.35,h-y),1.); v.x+=q.x*.013;'
+        : 'c.x+=sin(uTime*.9+q.z*40.)*.2*min(1.,s*4.); vec4 v=vec4(c,1.); v.xy+=vec2(q.x,q.y*2.-1.)*(.035+q.z*.04);'}`
       : `y=pow(p.y,1.6)*4.; vec2 d=normalize(uWind+vec2(.0001)); float k=fract(q.z+uTime*(.05+length(uWind)*.35))*2.-1.; vec2 side=vec2(-d.y,d.x);
         vec2 xz=d*k*5.8+side*dot(p.xz,side); vec3 w=vec3(xz.x,y+sin(uTime+q.z*20.)*.15,xz.y); fade=(1.-k*k)*step(length(xz),5.9); vec4 v=viewMatrix*vec4(w,1.); v.xy+=vec2(q.x*3.,q.y*2.-1.)*(.03+q.z*.13);`}
       gl_Position = q.w<amt ? projectionMatrix*v : vec4(2.,2.,2.,1.); }`,
@@ -163,7 +169,7 @@ function particles(kind, n) {
       #include <colorspace_fragment>
       }`
   }));
-  m.frustumCulled = false; m.renderOrder = 5; return m;
+  m.frustumCulled = false; m.renderOrder = kind === 'dust' ? 5 : 2.9; return m; // rain and snow pass behind the clouds, so they come out of their base
 }
 function cloudMesh() { // soft rounded puffs with a flattened base, smooth shaded
   const P = [], N = [], I = [];
@@ -211,12 +217,12 @@ function details(w, o, kind) {
     fragmentShader: 'uniform float a; varying vec2 p; void main(){ float t=(length(p)-4.5)/.85; float h=(1.-t)*.78; vec3 c=clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); gl_FragColor=vec4(mix(c,vec3(1.),.06),a*sin(t*3.1416)*smoothstep(.0,2.2,p.y)); }' }));
   const hub = new T.Group(); bow.position.set(0, .2, -3.2); bow.renderOrder = -1; hub.add(bow); g.add(hub);
   // lightning
-  const bolts = [0, 1, 2].map(i => { const b = new Bake(); let p = [rnd(-3, 3), 7, rnd(-3, .5)]; for (let j = 0; j < 9; j++) { const q = [p[0] + rnd(-.45, .45), p[1] - .72, p[2] + rnd(-.3, .3)]; b.bar(p, q, .045 - j * .003, '#fff'); if (j === 3 || j === 5) b.bar(q, [q[0] + rnd(-1, 1), q[1] - .9, q[2]], .02, '#fff'); p = q; } const m = b.mesh(); m.material = new T.MeshBasicMaterial({ color: '#f3f0ff', transparent: true }); m.castShadow = false; m.visible = false; g.add(m); return m; });
+  const bolts = [0, 1, 2].map(i => { const b = new Bake(); let p = [0, 7, 0]; for (let j = 0; j < 9; j++) { const q = [p[0] + rnd(-.45, .45), p[1] - .72, p[2] + rnd(-.3, .3)]; b.bar(p, q, .045 - j * .003, '#fff'); if (j === 3 || j === 5) b.bar(q, [q[0] + rnd(-1, 1), q[1] - .9, q[2]], .02, '#fff'); p = q; } const m = b.mesh(); m.material = new T.MeshBasicMaterial({ color: '#f3f0ff', transparent: true }); m.castShadow = false; m.visible = false; g.add(m); return m; });
   // birds by day; a balloon when it is clear and calm
   const birds = sea ? [] : [0, 1, 2, 3, 4].map(() => { const m = part(b => { [-1, 1].forEach(k => b.box(.24, .015, .09, '#39415a', k * .11, 0, 0, { r: [0, 0, k * .5] })); }); m.castShadow = false; g.add(m); return m; });
   let bal; if (kind !== 'city' && !sea) { const cs = kind === 'desert' ? ['#e2466a', '#ffd166'] : ['#ff6b4a', '#fff3dc']; bal = part(b => { const geo = new T.SphereGeometry(.62, 16, 10); b.add(geo, '', 0, 0, 0, { s: [1, 1.12, 1], var: .02, keep: 1, glow: '#7a2a10', th: .3, fn: (x, y) => cs[(Math.floor((y + 1) * 5.2)) & 1] }); b.cyl(.36, .12, .34, 10, cs[0], 0, -.92, 0, { keep: 1 }); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(k => b.bar([k[0] * .1, -.9, k[1] * .1], [k[0] * .1, -1.2, k[1] * .1], .01, '#6b4a33')); b.box(.26, .2, .26, '#9a6a3f', 0, -1.38, 0); }); g.add(bal); }
   let show = 0, on = 0, was = false;
-  w.fx = (t, x, l, az, flash) => {
+  w.bolts = bolts; w.fx = (t, x, l, az, flash) => {
     amount(rip, x.rain * .95); amount(lv, x.depth > 3 ? 0 : clamp01((x.gust - 26) / 34) * (1 - x.fog)); rip.material.uniforms.c1.value.set(l.day > .5 ? '#f2f9ff' : '#9fb8ff');
     amount(fly, !x.still && l.day < .25 && x.t > 15 && x.wind < 16 && x.rain < .05 && kind !== 'desert' && kind !== 'city' ? 1 : 0);
     const a = l.e > .08 && x.rain < .25 && x.wet > .22 && x.cloud < .8 ? clamp01((x.wet - .2) / .3) * clamp01((.85 - x.cloud) / .3) * .8 : 0; bow.visible = a > .02; bow.material.uniforms.a.value = a; hub.rotation.y = az;

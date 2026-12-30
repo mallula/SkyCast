@@ -58,18 +58,26 @@ class WidgetArt {
     }
 
     private void weather(Weather q, Random n, float left, float ix, float iy, float iw, float ih, boolean wide, float words, float beside, float peak, boolean back) {
-        int many = q.cloud < .12 ? 0 : (int) Math.round(1 + q.cloud * 4.4); boolean day = q.day > .4; double g = Weather.clamp((q.cloud - .5) * 1.8);
+        boolean wet = q.rain > .02 || q.snow > .02; int many = q.cloud < .12 && !wet ? 0 : (int) Math.round(1 + (wet ? Math.max(.6, q.cloud) : q.cloud) * 4.4); // no rain without clouds
+        boolean day = q.day > .4; double g = Weather.clamp((q.cloud - .5) * 1.8);
         int base = day ? shade(0xffffff, 0xb4bfcd, g) : shade(0x5864a8, 0x454d7a, g), under = day ? shade(0xd4e2f3, 0x94a1b4, g) : shade(0x3c4684, 0x30365c, g); if (q.dusk > .5 && q.cloud < .85) { base = shade(base, 0xffc9b4, q.dusk * .5); under = shade(under, 0xd98f9a, q.dusk * .4); }
         float unit = Math.min(ih * .1f, 17 * d), from = wide ? Math.max(left, W * .52f) + unit * 1.6f : iy + ih * peak - words > unit * 3.4f ? W * .2f : W * .66f, span = W - unit * 1.8f - from; float top = wide ? H * .09f : from < W * .5f ? iy + ih * peak - unit * 3f : beside - unit; if (!wide && from > W * .5f) many = Math.min(many, 3);
         from -= unit * 1.6f; span += unit * 3.2f; many = Math.min(many, Math.max(1, (int) (span / (unit * 3.2f)))); float each = span / many; // each cloud has its own stretch of sky, so none touch
-        for (int i = 0; back && i < many; i++) { float u = Math.min(unit, each / 3.7f) * (.8f + (i * .37f % 1) * .3f); cloud(from + each * (i + .5f), top + u + (i % 2) * u * .8f, u, base, under); }
+        float[] cx = new float[many], cy = new float[many], cu = new float[many];
+        for (int i = 0; i < many; i++) { cu[i] = Math.min(unit, each / 3.7f) * (.8f + (i * .37f % 1) * .3f); cx[i] = from + each * (i + .5f); cy[i] = top + cu[i] + (i % 2) * cu[i] * .8f; if (back) cloud(cx[i], cy[i], cu[i], base, under); }
         if (back) return;
         if (q.fog > 0) { p.setShader(new LinearGradient(0, iy + ih * .3f, 0, iy + ih, 0x00ffffff, day ? 0xc8eef2f6 : 0x907c86b4, Shader.TileMode.CLAMP)); c.drawRect(0, iy + ih * .3f, W, H, p); p.setShader(null); }
         if (q.dust > .05) { p.setColor(day ? 0xffe2aa68 : 0xff5a3a34); p.setAlpha((int) (105 * q.dust)); c.drawRect(0, 0, W, H, p); p.setAlpha(255); }
-        float x0 = ix + iw * .04f, w = Math.min(W, ix + iw * .98f) - x0, y0 = wide ? top + unit * 1.6f : Math.max(words, top + unit), h = iy + ih * .82f - y0;
-        if (q.rain > .02) { p.setStrokeWidth(1.3f * d); p.setStrokeCap(Paint.Cap.ROUND); float lean = (float) Math.min(5, q.wind * .09) * d; for (int i = 0; i < 24 + q.rain * 110; i++) { float x = x0 + n.nextFloat() * w, y = y0 + n.nextFloat() * h, l = (6 + n.nextFloat() * 7) * d; p.setColor(day ? 0xeaf4ff : 0xa9c4ff); p.setAlpha(110 + n.nextInt(110)); c.drawLine(x, y, x - lean * l / (10 * d), y + l, p); } }
-        if (q.snow > .02) { p.setColor(0xffffffff); for (int i = 0; i < 30 + q.snow * 110; i++) { p.setAlpha(150 + n.nextInt(105)); c.drawCircle(x0 + n.nextFloat() * w, y0 + n.nextFloat() * h, (.9f + n.nextFloat() * 1.5f) * d, p); } }
-        if (q.storm) { Path z = new Path(); float x = ix + iw * .62f, y = wide ? y0 : iy + ih * peak - 14 * d; z.moveTo(x, y); z.lineTo(x - 9 * d, y + 19 * d); z.lineTo(x - 1 * d, y + 18 * d); z.lineTo(x - 7 * d, y + 37 * d); z.lineTo(x + 10 * d, y + 12 * d); z.lineTo(x + 2 * d, y + 13 * d); z.lineTo(x + 7 * d, y); z.close(); p.setColor(0xffffe27a); c.drawPath(z, p); }
+        // every drop and flake starts under one of the clouds and ends on the island
+        float mid = ix + iw / 2, lean = (float) Math.min(.5, q.wind * .009);
+        for (int kind = 0; kind < 2; kind++) { double much = kind == 0 ? q.rain : q.snow; if (much <= .02) continue;
+            for (int i = 0; i < 26 + much * 110; i++) {
+                int k = i % many; float u = n.nextFloat() * 2 - 1, y0 = cy[k] + cu[k] * .6f, f = n.nextFloat(), side = (cx[k] + u * cu[k] * 1.3f - mid) / (iw * .47f), low = iy + ih * (.58f + (.2f * n.nextFloat() - .02f) * (float) Math.sqrt(Math.max(0, 1 - side * side))), y = y0 + f * (low - y0), x = cx[k] + u * cu[k] * (1.3f + f * .5f) - lean * (y - y0);
+                if (kind == 0) { float l = Math.min((6 + n.nextFloat() * 7) * d, low + 3 * d - y); if (l <= 0) continue; p.setStrokeWidth(1.3f * d); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(day ? 0xeaf4ff : 0xa9c4ff); p.setAlpha(120 + n.nextInt(110)); c.drawLine(x, y, x - lean * l, y + l, p); }
+                else { p.setColor(0xffffffff); p.setAlpha(150 + n.nextInt(105)); c.drawCircle(x, y, (.9f + n.nextFloat() * 1.5f) * d, p); }
+            }
+        }
+        if (q.storm) { Path z = new Path(); int k = many / 2; float x = many > 0 ? cx[k] : ix + iw * .62f, y = many > 0 ? cy[k] + cu[k] * .5f : iy + ih * peak - 14 * d; z.moveTo(x, y); z.lineTo(x - 9 * d, y + 19 * d); z.lineTo(x - 1 * d, y + 18 * d); z.lineTo(x - 7 * d, y + 37 * d); z.lineTo(x + 10 * d, y + 12 * d); z.lineTo(x + 2 * d, y + 13 * d); z.lineTo(x + 7 * d, y); z.close(); p.setColor(0xffffe27a); c.drawPath(z, p); }
         p.setAlpha(255);
     }
 
