@@ -1,0 +1,27 @@
+=== A real releases
+Performing Streamed Install
+Success
+["{\"version\":\"1.18\",\"ready\":\"\",\"auto\":true,\"alone\":false,\"problem\":\"\",\"checked\":1798644128930}","You have the latest version, 1.18.","Check now","",""]
+--- log A
+12-30 15:22:07.745   543  2152 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.tinyweatherworlds.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-30 15:22:10.178   543   580 I ActivityTaskManager: Displayed com.tinyweatherworlds.app/.MainActivity for user 0: +2s486ms
+=== B first update, start to finish
+Performing Streamed Install
+Success
+JSFAIL RemoteDisconnected('Remote end closed connection without response')
+['com.google.android.apps.nexuslauncher/.NexusLauncherActivity']
+['com.google.android.apps.nexuslauncher/.NexusLauncherActivity'] No operations.
+Default mode: default
+
+['com.google.android.apps.nexuslauncher/.NexusLauncherActivity'] ['1.18']
+['com.tinyweatherworlds.app/.MainActivity']
+updated False
+--- log B
+12-30 15:22:33.873   543   979 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.tinyweatherworlds.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-30 15:22:35.909   543   580 I ActivityTaskManager: Displayed com.tinyweatherworlds.app/.MainActivity for user 0: +1s988ms
+12-30 15:22:44.553   543  2502 I am_kill : [0,5517,com.tinyweatherworlds.app,0,depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)]
+12-30 15:22:44.571   543  2886 I am_proc_died: [0,5517,com.tinyweatherworlds.app,0,2]
+12-30 15:22:44.578   543  2886 I wm_finish_activity: [0,93110718,9,com.tinyweatherworlds.app/.MainActivity,proc died without state saved]
+12-30 15:26:52.803   543  2465 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.tinyweatherworlds.app/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-30 15:26:53.709   543   580 I ActivityTaskManager: Displayed com.tinyweatherworlds.app/.MainActivity for user 0: +902ms
+['com.tinyweatherworlds.app/.MainActivity'] ["{\"version\":\"1.18\",\"ready\":\"1.99\",\"auto\":true,\"alone\":false,\"problem\":\"\",\"checked\":1798644155170}","SkyCast 1.99 is ready. Your phone will ask you to allow it.","Update now","new",""]
