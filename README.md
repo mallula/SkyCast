@@ -6,19 +6,24 @@ A live weather app for Android. Each place is a small floating 3D model of its r
 
 Created and published by **Sudheer Mallula** ([@mallula](https://github.com/mallula)).
 
-| Places | Day | Night | Menu |
-|---|---|---|---|
-| ![Places list](docs/places.jpg) | ![City by day](docs/day.jpg) | ![City at night](docs/night.jpg) | ![Menu](docs/menu.jpg) |
+| Day | Rain | Night |
+|---|---|---|
+| ![Kukatpally by day](docs/day.jpg) | ![Rain over the whole island](docs/rain.jpg) | ![City at night](docs/night.jpg) |
 
-*Screenshots use test map data and simulated weather.*
+| Another city | Home screen widget | Menu |
+|---|---|---|
+| ![Tokyo](docs/tokyo.jpg) | ![Two SkyCast widgets on a home screen](docs/widget.jpg) | ![Menu](docs/menu.jpg) |
+
+*The rain and night pictures use test map data and simulated weather. The others show live data.*
 
 ## Features
 
 - Opens on your current location, with search for any other city or town
-- Home screen widget with the live weather over the same island: open the menu, then **Home screen widget**
+- Home screen widget with live weather over the same island, refreshed about every half hour. Add one per place, and resize it
 - Real streets, building outlines, water and parks around each place, with hills in their true direction
 - Drag through the day, step through the week, or check the wind
-- Rain, snow, fog, dust, thunderstorms, rainbows, seasons and the real moon phase
+- Rain and snow that fall over the whole place from one bank of cloud, with separate drifting clouds in dry weather
+- Fog, dust, thunderstorms, rainbows, seasons and the real moon phase
 - Light mode, dark mode, or the same as the phone
 - No account and no API key
 
@@ -26,7 +31,11 @@ Building heights that the map lacks, houses marked "estimated", trees, traffic a
 
 ## Install
 
-You need Android 7 or later. Build the APK as below, copy it to the phone and open it.
+You need Android 7 or later. On your phone, download `skycast.apk` from the [latest release](https://github.com/mallula/SkyCast/releases/latest) and open it. Allow installs from that source if the phone asks. A newer version installs over the old one and keeps your places.
+
+### Add the widget
+
+In SkyCast, open the menu, tap **Home screen widget** and choose a place. On phones where that does nothing, touch and hold the home screen, choose **Widgets**, then **SkyCast**; that widget shows your current location.
 
 ## Build
 
@@ -47,7 +56,7 @@ Keep that key out of the repository. Android accepts an update only if it is sig
 
 ### Build on GitHub
 
-The [Build APK](.github/workflows/build-apk.yml) workflow builds the app after every change to it. To start it by hand, open **Actions**, **Build APK**, **Run workflow**. The APK is attached to the finished run; tick **publish**, or push a tag such as `v1.13`, to also put it on the Releases page.
+The [Build APK](.github/workflows/build-apk.yml) workflow builds the app after every change to it. To start it by hand, open **Actions**, **Build APK**, **Run workflow**. The APK is attached to the finished run; tick **Also publish a release with the APK**, or push a version tag, to also put it on the Releases page. The tag must match `versionName` in `android/AndroidManifest.xml`, and a version can be published only once, so raise `versionCode` and `versionName` first.
 
 To sign with your own key, add two repository secrets under **Settings**, **Secrets and variables**, **Actions**:
 
@@ -64,9 +73,10 @@ Without them, the APK gets a test signature and publishing is refused. In a fork
 | `web/js/worlds.js` | 3D building blocks, weather effects and stand-in islands |
 | `web/js/map.js` | Reads map tiles and builds the real place |
 | `web/js/app.js` | Live data, screens, clouds, camera and controls |
-| `android/` | Small Android app that shows the page, handles location and draws the home screen widget |
+| `android/` | Small Android app that shows the page and handles location. `SkyWidget`, `WidgetJob`, `WidgetArt` and `Weather` are the home screen widget |
 | `build.py` | Packs `web/` into one page |
 | `build.sh` | Builds and signs the APK |
+| `.github/workflows/` | Builds and publishes the APK on GitHub |
 
 ## Privacy
 
