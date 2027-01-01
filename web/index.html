@@ -23,6 +23,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #cards.enter .card:not(.home){animation:e-card .5s cubic-bezier(.2,.8,.25,1) both}#cards.enter .card:nth-child(2){animation-delay:.05s}#cards.enter .card:nth-child(3){animation-delay:.1s}#cards.enter .card:nth-child(n+4){animation-delay:.15s}
 @keyframes e-up{from{opacity:0;transform:translateY(26px)}}@keyframes e-in{from{opacity:0}}@keyframes e-panel{from{opacity:0;transform:translateY(90px)}}@keyframes e-card{from{opacity:0;transform:translateY(34px) scale(.96)}}
 #shoot{position:fixed;left:0;top:0;width:110px;height:2px;border-radius:2px;opacity:0;pointer-events:none;background:linear-gradient(90deg,transparent,#fff)}
+#rays{position:fixed;left:-750px;top:-750px;width:1500px;height:1500px;opacity:0;pointer-events:none;background:conic-gradient(from 8deg,transparent 0,#ffe2aa 3deg,transparent 7deg 15deg,#ffe2aa 20deg,transparent 27deg 33deg,#ffe2aa 35deg,transparent 39deg 52deg,#ffe2aa 58deg,transparent 64deg 71deg,#ffe2aa 74deg,transparent 79deg 94deg,#ffe2aa 99deg,transparent 107deg 116deg,#ffe2aa 118deg,transparent 122deg 138deg,#ffe2aa 144deg,transparent 151deg 160deg,#ffe2aa 163deg,transparent 168deg 183deg,#ffe2aa 189deg,transparent 197deg 204deg,#ffe2aa 206deg,transparent 211deg 226deg,#ffe2aa 232deg,transparent 239deg 247deg,#ffe2aa 250deg,transparent 255deg 269deg,#ffe2aa 276deg,transparent 283deg 290deg,#ffe2aa 292deg,transparent 297deg 311deg,#ffe2aa 317deg,transparent 325deg 333deg,#ffe2aa 336deg,transparent 341deg);-webkit-mask-image:radial-gradient(circle,#000 30px,rgba(0,0,0,.35) 260px,transparent 640px);mask-image:radial-gradient(circle,#000 30px,rgba(0,0,0,.35) 260px,transparent 640px)}
+#rim{position:fixed;left:0;top:0;width:100%;height:230px;pointer-events:none}#glow{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;mix-blend-mode:screen;opacity:0}
 #orb{width:64px;height:64px;left:-32px;top:-32px;border-radius:50%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -65,7 +67,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
   const e = document.getElementById('intro'), t = s.theme || 'phone', d = t === 'dark' || (t === 'phone' && (window.AndroidBars?.dark ? AndroidBars.dark() : matchMedia('(prefers-color-scheme:dark)').matches));
   e.classList.toggle('quick', !!s.intro); e.classList.toggle('nite', d); e.dataset.t0 = performance.now();
 }</script>
-<div id="scene"><div id="sky"></div><div id="stars"></div><div id="orb"><svg viewBox="0 0 64 64" width="64" height="64"><path id="moon" fill="#eef0ff"/></svg></div><div id="shoot"></div><canvas id="gl" aria-hidden="true"></canvas>
+<div id="scene"><div id="sky"></div><div id="stars"></div><div id="rays"></div><div id="orb"><svg viewBox="0 0 64 64" width="64" height="64"><path id="moon" fill="#eef0ff"/></svg></div><canvas id="rim" aria-hidden="true"></canvas><div id="shoot"></div><canvas id="gl" aria-hidden="true"></canvas><canvas id="glow" aria-hidden="true"></canvas>
 
 <style>
 #world{position:fixed;z-index:3;inset:0;display:flex;flex-direction:column;color:var(--ink);transition:color .4s;max-width:560px;margin:auto}
@@ -152,8 +154,8 @@ h1{font-size:32px;line-height:1.05;margin:2px 0 0;font-weight:700}
 #look button{min-height:46px;padding:0 14px;border-radius:14px;text-align:left;font-weight:600;display:flex;align-items:center;justify-content:space-between}
 #look button[aria-checked=true]{background:var(--fld)}#look button[aria-checked=true]::after{content:'';width:8px;height:14px;margin-right:4px;border:solid #ff5a7a;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-2px,-2px)}
 :root[data-theme=dark] #look{background:#1d2234}:root[data-theme=dark] #toast{background:#2b3252}
-#panel{--ink:#14203a;--card:#fff;--soft:rgba(20,32,58,.1);--mut:#35415c;color:var(--ink);background:none!important;margin:0!important;padding:6px 20px 14px!important}
-#panel.low{--ink:#fff;--card:#14203a;--soft:rgba(10,16,40,.28);--mut:#f3f6ff}
+#panel{--ink:#14203a;--card:#fff;--soft:rgba(20,32,58,.1);--mut:#35415c;color:var(--ink);background:rgba(255,255,255,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);border-radius:28px 28px 0 0!important;margin:0!important;padding:14px 20px 14px!important}
+#panel.low{background:rgba(10,16,48,.2)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;--ink:#fff;--card:#14203a;--soft:rgba(10,16,40,.28);--mut:#f3f6ff}
 #rib canvas{border-radius:22px!important}#panel #now{background:var(--soft)}#week [aria-pressed=true]{background:var(--ink)!important}#week [aria-pressed=true] *{color:var(--card)!important}#week [aria-pressed=true]{color:var(--card)!important}
 #tabs{border-radius:24px!important}#tabs button{border-radius:20px!important}
 form{position:relative;display:flex;gap:8px;margin:12px 0 14px}
@@ -174,6 +176,8 @@ form{position:relative;display:flex;gap:8px;margin:12px 0 14px}
 .del{position:absolute;right:2px;top:2px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink);z-index:4}.del::before{content:'';grid-area:1/1;width:34px;height:34px;border-radius:50%;background:var(--card);opacity:.55}.del svg{grid-area:1/1;position:relative}
 #places footer{margin:18px 4px 0;font-size:14px;color:var(--fm)}#places footer a{color:inherit}
 #fail{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 12px}#fail button{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:var(--fld);font-weight:700}
+#ask{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:rgba(8,12,32,.55);animation:e-in .18s both}#ask[hidden]{display:none}
+#ask>div{width:100%;max-width:340px;padding:26px 22px 18px;border-radius:30px;background:#fff;color:#14203a;text-align:center;animation:e-up .3s cubic-bezier(.2,.85,.25,1) both}#ask img{width:68px;height:68px;border-radius:20px}#ask h2{margin:14px 0 6px;font-size:22px}#ask p{margin:0 0 20px;font-size:16px;line-height:1.4;color:#35415c}#ask .acts{display:flex;gap:10px}#ask button{flex:1;min-height:50px;border-radius:25px;font-weight:700;font-size:16px;background:#e9eef7;color:#14203a}#ask #askY{background:#ff5a7a;color:#2a0713}:root[data-theme=dark] #ask>div{background:#1d2234;color:#fff}:root[data-theme=dark] #ask p{color:#cfd6ea}:root[data-theme=dark] #askN{background:#2b3252;color:#fff}
 #toast{position:fixed;z-index:9;left:16px;right:16px;bottom:16px;max-width:440px;margin:auto;padding:8px 8px 8px 20px;min-height:56px;border-radius:28px;background:#14203a;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px}
 #toast button{min-height:40px;padding:0 18px;border-radius:20px;background:#ff5a7a;color:#2a0713;font-weight:700}
 @media(min-width:640px){#cards{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(220px,1fr)}}
@@ -198,6 +202,7 @@ form{position:relative;display:flex;gap:8px;margin:12px 0 14px}
   <a class="link" href="https://github.com/mallula/SkyCast"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg><span>Source code<small>github.com/mallula/SkyCast</small></span></a>
   <a class="link" href="https://github.com/mallula"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="8" r="4.2"/><path d="M4 20.5c1-4.4 4-6.4 8-6.4s7 2 8 6.4"/></svg><span>Sudheer on GitHub<small>github.com/mallula</small></span></a>
 </aside></div>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askP" hidden><div><img alt="" id="askI"><h2 id="askT"></h2><p id="askP"></p><div class="acts"><button id="askN">Later</button><button id="askY"></button></div></div></div>
 <div id="toast" role="status" hidden><span id="toastT"></span><button id="toastB"></button></div>
 
 <script>/*include vendor/three.min.js*/</script>

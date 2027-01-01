@@ -109,12 +109,12 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() { if (current == this) current = null; web.destroy(); super.onDestroy(); }
 
     // ---------- updates ----------
-    /** Tells the page that something about updates changed. */
-    static void updateChanged() {
+    /** Tells the page that something about updates changed; `asked` when someone is waiting for the answer. */
+    static void updateChanged(final boolean asked) {
         final MainActivity a = current; if (a == null) return;
-        a.runOnUiThread(new Runnable() { @Override public void run() { if (!a.isDestroyed()) a.web.evaluateJavascript("window.skyUpdate && skyUpdate()", null); } });
+        a.runOnUiThread(new Runnable() { @Override public void run() { if (!a.isDestroyed()) a.web.evaluateJavascript("window.skyUpdate && skyUpdate(" + asked + ")", null); } });
     }
-    void look(final boolean now) { new Thread(new Runnable() { @Override public void run() { Updater.check(MainActivity.this, now); updateChanged(); } }).start(); }
+    void look(final boolean now) { new Thread(new Runnable() { @Override public void run() { Updater.check(MainActivity.this, now); updateChanged(now); } }).start(); }
     void update() {
         if (Updater.allowed(this)) { new Thread(new Runnable() { @Override public void run() { Updater.install(MainActivity.this); } }).start(); return; }
         Updater.prefs(this).edit().putLong("wanted", System.currentTimeMillis()).commit();
@@ -156,7 +156,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String updateState() { return Updater.state(MainActivity.this); }
         @JavascriptInterface public void updateCheck() { look(true); }
         @JavascriptInterface public void updateNow() { runOnUiThread(new Runnable() { @Override public void run() { update(); } }); }
-        @JavascriptInterface public void updateAuto(boolean on) { Updater.prefs(MainActivity.this).edit().putBoolean("auto", on).commit(); Updater.schedule(MainActivity.this); if (on) look(true); }
+        @JavascriptInterface public void updateAuto(boolean on) { Updater.prefs(MainActivity.this).edit().putBoolean("auto", on).commit(); Updater.schedule(MainActivity.this); if (on) look(false); }
+        @JavascriptInterface public void updateLater() { Updater.later(MainActivity.this); }
         String q(String s) { return JSONObject.quote(s == null ? "" : s); }
         @JavascriptInterface public void set(final int top, final int bottom, final boolean lightTop, final boolean lightBottom) {
             runOnUiThread(new Runnable() {

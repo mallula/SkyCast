@@ -25,6 +25,7 @@ Created and published by **Sudheer Mallula** ([@mallula](https://github.com/mall
 - Rain and snow that fall over the whole place from one bank of cloud, with separate drifting clouds in dry weather
 - Fog, dust, thunderstorms, rainbows, seasons and the real moon phase
 - Light mode, dark mode, or the same as the phone
+- A sky that follows the place: golden light and sun rays only in a clear low sun, more stars where there are fewer city lights, and hills on the horizon drawn from real land heights
 - Updates itself from this repository's Releases page
 - No account and no API key
 
@@ -36,7 +37,7 @@ You need Android 7 or later. On your phone, download `skycast.apk` from the [lat
 
 ### Updates
 
-From version 1.18, SkyCast looks for a new release when you open it and about twice a day. It downloads a newer `skycast.apk`, checks that it is signed with the same key, and shows **Update**. The first time, Android asks you to allow SkyCast to install apps. After that, on Android 12 or later, updates usually install by themselves soon after you leave the app; older versions ask each time. To turn this off or check by hand, open the menu and tap **Updates**.
+From version 1.18, SkyCast looks for a new release when you open it and about twice a day. It downloads a newer `skycast.apk`, checks that it is signed with the same key, and asks **Update now** or **Later**; after Later it waits a day. The first time, Android asks you to allow SkyCast to install apps. After that, on Android 12 or later, updates usually install by themselves soon after you leave the app; older versions ask each time. To turn this off or check by hand, open the menu and tap **Updates**. **Check for updates** in the menu answers every time, also when you already have the latest version.
 
 ### Add the widget
 

@@ -197,13 +197,13 @@ function leave() {
   const c = [...$('cards').children].find(d => d.dataset.k === keyOf(p)), r = c?.getBoundingClientRect(), seen = r && r.bottom > 40 && r.top < innerHeight - 40;
   if (seen && ready) drawCard(p, c); paint(); // the card already holds the same city when the scene lands on it
   $('cards').classList.add('enter'); c?.classList.add('home'); setTimeout(() => { $('cards').classList.remove('enter'); c?.classList.remove('home'); }, 800);
-  const T = { duration: 440, easing: EASE, fill: 'both' }, run = [$('scene').animate([{ clipPath: FULL, opacity: 1 }, { opacity: 1, offset: .93 }, { clipPath: seen ? hole(r) : 'inset(45% 12% 45% 12% round 28px)', opacity: 0 }], T), ...['world', 'orb', 'stars'].map(i => $(i).animate({ opacity: 0 }, { duration: 150, fill: 'both' }))];
+  const T = { duration: 440, easing: EASE, fill: 'both' }, run = [$('scene').animate([{ clipPath: FULL, opacity: 1 }, { opacity: 1, offset: .93 }, { clipPath: seen ? hole(r) : 'inset(45% 12% 45% 12% round 28px)', opacity: 0 }], T), ...['world', 'orb', 'stars', 'rays', 'rim'].map(i => $(i).animate({ opacity: 0 }, { duration: 150, fill: 'both' }))];
   if (seen) run.push($('gl').animate([{ transform: 'none' }, { transform: perch(r) }], T));
   setTimeout(() => bars('places'), 110); run[0].finished.then(() => { show('places'); settle(run); hush(120); }, () => { moving = false; });
 }
 function show(v, p) {
   view = v; glide = null; if (p) { cur = p; cur.live = true; cur.H = nowH(cur); cur.changed = true; spin = vel = 0; zoom = 1; }
-  $('world').hidden = v !== 'world'; $('places').hidden = v !== 'places'; ['sky', 'stars', 'orb'].forEach(i => { $(i).hidden = v !== 'world'; });
+  $('world').hidden = v !== 'world'; $('places').hidden = v !== 'places'; ['sky', 'stars', 'orb', 'rays', 'rim', 'glow'].forEach(i => { $(i).hidden = v !== 'world'; });
   if (v === 'world') { setMode(p ? 'day' : mode); store.last = keyOf(cur); save(); } else { setPlay(0); cards(false); }
 }
 let cardKey = ''; const mapped = p => !ready || !!worlds[wKey(p)] || !!p.mapErr || !p.f;
@@ -366,9 +366,9 @@ function render(p, w, t, box) {
   const a = (w.dir + 180) * Math.PI / 180, f = clamp(mix(w.wind, w.gust, .35) / 70, 0, 1.15); U.uWind.value.set(Math.sin(a) * f, -Math.cos(a) * f);
   // sun by day, moon by night; both fade out at the horizon so the switch is not visible
   const e = l.e, up = e > 0, ang = (w.sh - 6) / 12 * Math.PI, k = up ? ang : 1.1; sun.position.set(Math.cos(k) * 13, Math.max(.22, Math.sin(k)) * 17, 9);
-  sun.intensity = (up ? sm(e / .22) * (W.real ? 3.9 : 3.5) * (1 - over * .72) : sm(-e / .25) * (W.real ? 2.1 : 1.15) * (1 - over * .4)) * (1 - w.dust * .45) * (1 - w.fog * .6); sun.color.copy(up ? tmp.copy(cDusk).lerp(cDay, sm(e / .55)) : cNight);
+  sun.intensity = (up ? sm(e / .22) * (W.real ? 3.9 : 3.5) * (1 - over * .72) : sm(-e / .25) * (W.real ? 2.1 : 1.15) * (1 - over * .4)) * (1 - w.dust * .45) * (1 - w.fog * .6); const gold = glory(w); sun.intensity *= 1 + gold * 1.1; sun.color.copy(up ? tmp.copy(cDusk).lerp(cDay, sm(e / .55)) : cNight);
   if (w.storm && !calm && Math.random() < .0035) flash = 1; flash *= .86;
-  hemi.color.copy(sNight).lerp(sDay, l.day).lerp(cDusk, l.dusk * .3); hemi.groundColor.copy(gNight).lerp(gDay, l.day); hemi.intensity = mix(W.real ? 2.7 : 2.1, W.real ? 1.75 : 2, l.day) + flash * 5;
+  hemi.color.copy(sNight).lerp(sDay, l.day).lerp(cDusk, l.dusk * .3 + gold * .3); hemi.groundColor.copy(gNight).lerp(gDay, l.day); hemi.intensity = mix(W.real ? 2.7 : 2.1, W.real ? 1.75 : 2, l.day) + flash * 5;
   W.lamps.forEach(x => { x.intensity = x.userData.k * sm(gloom * 1.4 - .1); }); W.halos.forEach(h => { h.material.opacity = sm(gloom * 1.4 - .2) * (.38 + w.wet * .22); }); W.signs.forEach(m => { m.emissiveIntensity = .12 + gloom * 1.15; });
   W.clouds.forEach(c => { const u = c.userData, s = sm((over * 1.15 - u.th + .1) / .22) * u.s * (1 + over * .35), an = u.a + t * (.012 + f * .05); c.visible = s > .02; c.scale.setScalar(Math.max(.001, s)); c.position.set(Math.cos(an) * u.r, u.y * (box.main ? 1 : .8), Math.sin(an) * u.r); c.rotation.y = -an; c.material.emissive.copy(l.day > .5 ? cGlowD : cGlowN); c.material.emissiveIntensity = l.day > .5 ? .34 - over * .16 : .2; c.material.color.copy(clN).lerp(tmp.copy(clD).lerp(clS, over * .9), l.day).lerp(clP, l.dusk * .5 * (1 - over)); });
   const pr = (m, v, col, op) => { m.visible = v > .01; m.material.uniforms.amt.value = v; m.material.uniforms.col.value.set(col); m.material.uniforms.op.value = op; };
@@ -378,15 +378,45 @@ function render(p, w, t, box) {
   const Hh = innerHeight, tan = Math.tan(camera.fov * Math.PI / 360), need = Math.max(11.7 / box.width, box.tall / box.height) * Hh, d = need / (2 * tan) / (box.main ? zoom : 1);
   camera.aspect = innerWidth / Hh; camera.setViewOffset(innerWidth, Hh, innerWidth / 2 - (box.left + box.width / 2), Hh / 2 - (box.top + box.height / 2), innerWidth, Hh);
   const seat = { city: .42, mount: -.3, coast: .1, desert: .2, country: .25 }[p.kind || 'country'], home = W.az ?? seat, s0 = sky(p, w)[1]; scene.fog.color.setRGB(s0[0] / 255, s0[1] / 255, s0[2] / 255, THREE.SRGBColorSpace); scene.fog.near = d - 9; scene.fog.far = w.fog ? d + 11 : d + 900;
-  const age = calm ? 9 : clock - Math.max(W.born, box.main ? openAt : -9), q = 1 - Math.pow(1 - clamp(age / 1.7), 3), far = box.main ? 1 - q : 0; U.uGrow.value = clamp(age / 1.55); const az = home + (box.main ? spin : 0) + (calm ? 0 : Math.sin(t * .12 + p.lat) * .16) - far * .95, el = (W.real ? .56 : .47) + far * .3, D = d * (1 + far * .3); camera.position.set(Math.sin(az) * Math.cos(el) * D, 1.3 + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D); camera.lookAt(0, 1.3, 0); camera.near = Math.max(1, d - 25); camera.far = d + 70; camera.updateProjectionMatrix();
+  const age = calm ? 9 : clock - Math.max(W.born, box.main ? openAt : -9), q = 1 - Math.pow(1 - clamp(age / 1.7), 3), far = box.main ? 1 - q : 0; U.uGrow.value = clamp(age / 1.55); const az = home + (box.main ? spin : 0) + (calm ? 0 : Math.sin(t * .12 + p.lat) * .16) - far * .95, el = (W.real ? .56 : .47) + far * .3, D = d * (1 + far * .3); if (box.main) facing = az; camera.position.set(Math.sin(az) * Math.cos(el) * D, 1.3 + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D); camera.lookAt(0, 1.3, 0); camera.near = Math.max(1, d - 25); camera.far = d + 70; camera.updateProjectionMatrix();
   clouds(W, w, t, box, need, age, az); W.fx(t, w, l, az, flash); ren.clearDepth(); ren.render(scene, camera);
 }
 // Stars keep to open sky: none behind the text, none below the middle of the island.
-const STARS = [...Array(64)].map((_, i) => ({ x: Math.abs(Math.sin(i * 12.9898 + 1) * 43758.5453) % 1, y: Math.abs(Math.sin(i * 78.233 + 2) * 12543.678) % 1 * .5, a: .4 + (i % 5) * .12, r: .7 + i % 3 * .4 })); let starKey = '';
+const STARS = [...Array(190)].map((_, i) => ({ x: Math.abs(Math.sin(i * 12.9898 + 1) * 43758.5453) % 1, y: Math.abs(Math.sin(i * 78.233 + 2) * 12543.678) % 1 * .5, a: .3 + (i % 7) * .1, r: i % 17 === 3 ? 1.5 : .5 + i % 4 * .22 })), DARKNESS = { city: 70, coast: 110, country: 130, mount: 190, desert: 190 }; // city lights hide the fainter stars
+let starKey = '';
 function starry() {
-  const k = [innerWidth, innerHeight, $('name').textContent, $('say').textContent, mode].join(); if (k === starKey || moving || $('world').classList.contains('enter')) return; starKey = k;
-  const g = document.createRange(), wide = i => { g.selectNodeContents($(i)); return g.getBoundingClientRect(); }, no = [wide('back'), wide('name'), wide('temp'), wide('say'), ...(mode === 'wind' ? [$('dial').getBoundingClientRect()] : [])], m = mainBox(), low = m.top + m.height * .4;
-  $('stars').style.backgroundImage = STARS.map(s => ({ ...s, X: s.x * innerWidth, Y: s.y * innerHeight })).filter(s => s.Y < low && !no.some(r => s.X > r.left - 14 && s.X < r.right + 14 && s.Y > r.top - 12 && s.Y < r.bottom + 12)).map(s => `radial-gradient(circle at ${s.X.toFixed(1)}px ${s.Y.toFixed(1)}px,rgba(255,255,255,${s.a}) ${s.r}px,transparent ${s.r + .7}px)`).join();
+  const k = [innerWidth, innerHeight, $('name').textContent, $('say').textContent, mode, cur.kind].join(); if (k === starKey || moving || $('world').classList.contains('enter')) return; starKey = k;
+  const g = document.createRange(), wide = i => { g.selectNodeContents($(i)); return g.getBoundingClientRect(); }, no = [wide('back'), wide('name'), wide('temp'), wide('say'), ...(mode === 'wind' ? [$('dial').getBoundingClientRect()] : [])], low = skyline() - 12;
+  $('stars').style.backgroundImage = STARS.slice(0, DARKNESS[cur.kind] || 110).map(s => ({ ...s, X: s.x * innerWidth, Y: s.y * innerHeight })).filter(s => s.Y < low && !no.some(r => s.X > r.left - 14 && s.X < r.right + 14 && s.Y > r.top - 12 && s.Y < r.bottom + 12)).map(s => `radial-gradient(circle at ${s.X.toFixed(1)}px ${s.Y.toFixed(1)}px,rgba(255,255,255,${s.a}) ${s.r}px,transparent ${s.r + .7}px)`).join();
+}
+// The horizon is the real one: land heights 5 km and 14 km away in every direction, and it turns with the island.
+const WAYS = 48, FAR = [5, 14]; let facing = 0, rimKey = '';
+const skyline = () => { const r = $('stage').getBoundingClientRect(); return r.top + r.height * .47; };
+function wantRim(p) {
+  const id = wKey(p); if (p.rimOf === id) return; p.rimOf = id; p.rim = null; const la = [p.lat.toFixed(3)], lo = [p.lon.toFixed(3)];
+  for (const km of FAR) for (let i = 0; i < WAYS; i++) { const a = i / WAYS * 2 * Math.PI; la.push((p.lat + Math.cos(a) * km / 111.2).toFixed(3)); lo.push((p.lon + Math.sin(a) * km / 111.2 / Math.max(.05, Math.cos(p.lat * Math.PI / 180))).toFixed(3)); }
+  kept(`h${la[0]}_${lo[0]}`, () => bytes(API.ele + `?latitude=${la}&longitude=${lo}`)).then(b => {
+    const e = JSON.parse(new TextDecoder().decode(b)).elevation.map(v => v || 0); if (p.rimOf !== id) return; // degrees above eye level, less the curve of the Earth
+    p.rim = FAR.map((km, k) => e.slice(1 + k * WAYS, 1 + (k + 1) * WAYS).map(v => Math.atan2(v - e[0] - km * km * .068, km * 1000) * 180 / Math.PI)); rimKey = '';
+  }).catch(() => { p.rimOf = null; p.rimAt = clock + 60; });
+}
+const glory = w => { const l = light(w.sh); return Math.exp(-(((l.e - .07) / .17) ** 2)) * (1 - sm((w.cloud - .3) / .5)) * (1 - w.fog) * (1 - w.dust * .7) * (1 - clamp(Math.max(w.rain, w.snow) * 6)) * (w.sh < 12 ? .72 : 1); }; // how golden the hour is; evenings more than mornings
+function horizonLine(w) {
+  if (!(cur.rimAt > clock)) wantRim(cur); const l = light(w.sh), hz = skyline(), s = shade(sky(cur, w)), g = glory(w), back = m3(m3(s[0], s[1], .74), [236, 140, 112], g * .45), see = (1 - w.fog * .92) * (1 - w.dust * .75) * (1 - clamp(Math.max(w.rain, w.snow)) * .55);
+  const k = [facing.toFixed(3), hz | 0, css(back), see.toFixed(2), innerWidth, !!cur.rim].join(); if (k === rimKey) return; rimKey = k;
+  const c = $('rim'), W = innerWidth, q = Math.min(2, devicePixelRatio), top = hz - 110; if (c.width !== Math.round(W * q)) { c.width = Math.round(W * q); c.height = Math.round(230 * q); } c.style.transform = `translateY(${top}px)`;
+  const x = c.getContext('2d'); x.setTransform(q, 0, 0, q, 0, 0); x.clearRect(0, 0, W, 230); if (!cur.rim) return;
+  for (const i of [1, 0]) { // the far ridge first
+    const a = cur.rim[i], y = n => { const v = ((n % WAYS) + WAYS) % WAYS, j = Math.floor(v), f = v - j, d = mix(a[j], a[(j + 1) % WAYS], f * f * (3 - 2 * f)); return 110 + (i ? 0 : 7) - (d > 0 ? 96 * (1 - Math.exp(-d / 4.5)) : Math.max(-9, d * 14)); };
+    const ink = l.day > .5 ? m3([74, 106, 128], [112, 66, 118], clamp(g * 1.3)) : [14, 18, 52], col = m3(back, ink, i ? .2 : .34), low = x.createLinearGradient(0, 40, 0, 215); low.addColorStop(0, css(col).replace('rgb(', 'rgba(').replace(')', `,${(i ? .75 : .8) * see})`)); low.addColorStop(.5, css(col).replace('rgb(', 'rgba(').replace(')', `,${(i ? .5 : .42) * see})`)); low.addColorStop(1, css(col).replace('rgb(', 'rgba(').replace(')', ',0)'));
+    x.fillStyle = low; x.beginPath(); x.moveTo(0, 230); for (let X = 0; X <= W + 4; X += 4) x.lineTo(X, y((-facing / (2 * Math.PI) + (X / W - .5) * .25) * WAYS)); x.lineTo(W, 230); x.fill(); // a quarter turn fits across the screen
+  }
+}
+// Lit windows and street lamps glow: a tiny copy of the picture, brightened and laid over it. It switches itself off on slow phones.
+let slow = 0, glowing = true;
+function glow(w) {
+  const c = $('glow'), l = light(w.sh), v = moving || calm || !glowing ? 0 : (1 - sm((l.e + .02) / .3)) * .62 + glory(w) * .2; c.style.opacity = v < .04 ? 0 : v; if (v < .04) return;
+  const W = Math.round(innerWidth / 5), H = Math.round(innerHeight / 5); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'); x.clearRect(0, 0, W, H); x.filter = 'brightness(.68) contrast(2.3) saturate(1.4) blur(1.6px)'; x.drawImage(ren.domElement, 0, 0, W, H);
 }
 let skyKey = '', lit = 1, starAt = 6;
 function moon(p, H) { // lit part of the disc for that date; mirrored south of the equator
@@ -399,8 +429,8 @@ function shoot(w) { // now and then, on clear nights
   e.animate([{ transform: `translate(${x}px,${y}px) rotate(155deg) scaleX(.1)`, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: `translate(${x - 130}px,${y + 60}px) rotate(155deg) scaleX(1)`, opacity: 0 }], { duration: 900, easing: 'ease-out' });
 }
 function paintSky(w) {
-  const s = shade(sky(cur, w)), k = s.map(css).join(); if (k === skyKey) return; skyKey = k; const b = horizon(cur, w), l = light(w.sh); const gx = mix(.5, .93, clamp((w.sh - 6) / 12)) * 100, ga = l.dusk * .6 * (1 - w.cloud * .8); $('sky').style.background = `radial-gradient(circle at ${gx}% 56%,rgba(255,196,130,${ga}),rgba(255,160,130,0) 62%),linear-gradient(${css(s[0])},${css(s[1])} 60%,${css(b)})`; $('stars').style.opacity = clamp(1 - l.day * 2) * (1 - w.cloud);
-  const up = l.e > 0, x = up ? (w.sh - 6) / 12 : ((w.sh + 6) % 24) / 12, o = $('orb').style; o.transform = `translate(${mix(.5, .93, x) * innerWidth}px,${mix(.56, .17, Math.abs(l.e)) * innerHeight}px)`; o.opacity = clamp(Math.abs(l.e) * 6) * clamp(1.15 - w.cloud * 1.2); o.background = up ? css(m3([255, 190, 120], [255, 244, 196], sm(l.e / .5))) : 'rgba(255,255,255,.07)'; $('moon').setAttribute('d', up ? '' : moon(cur, w.H)); o.boxShadow = up ? `0 0 70px 26px rgba(255,${Math.round(mix(170, 236, sm(l.e / .5)))},${Math.round(mix(110, 160, l.e))},.55)` : `0 0 50px 12px rgba(190,200,255,${.28 * lit})`;
+  const s = shade(sky(cur, w)), k = s.map(css).join(); if (k === skyKey) return; skyKey = k; const b = horizon(cur, w), l = light(w.sh); const gx = mix(.5, .93, clamp((w.sh - 6) / 12)) * 100, ga = l.dusk * .6 * (1 - w.cloud * .8); const g = glory(w) * (night ? .6 : 1), hz = skyline(), rg = (c, a) => `rgba(${c},${(a * g).toFixed(3)})`; $('sky').style.background = `radial-gradient(circle at ${gx}% ${hz}px,rgba(255,196,130,${ga}),rgba(255,160,130,0) 62%),linear-gradient(${rg('130,74,160', 0)},${rg('140,78,156', .34)} 16%,${rg('236,112,112', .42)} 34%,${rg('255,176,98', .5)} 48%,${rg('255,204,150', .24)} 64%,${rg('255,204,150', 0)} 86%),linear-gradient(${css(s[0])},${css(s[1])} 60%,${css(b)})`; $('stars').style.opacity = sm((-l.e - .05) / .3) * (1 - w.cloud); // the sky has to be dark first
+  const up = l.e > 0, x = up ? (w.sh - 6) / 12 : ((w.sh + 6) % 24) / 12, o = $('orb').style; o.transform = `translate(${mix(.5, .93, x) * innerWidth}px,${mix(hz + 26, .17 * innerHeight, Math.pow(Math.abs(l.e), .8))}px)`; o.opacity = sm(Math.abs(l.e) / .06) * clamp(1.15 - w.cloud * 1.2); $('rays').style.transform = o.transform; $('rays').style.opacity = up ? (glory(w) * .34 * sm(l.e / .05)).toFixed(3) : 0; o.background = up ? css(m3([255, 190, 120], [255, 244, 196], sm(l.e / .5))) : 'rgba(255,255,255,.07)'; $('moon').setAttribute('d', up ? '' : moon(cur, w.H)); o.boxShadow = up ? `0 0 70px 26px rgba(255,${Math.round(mix(170, 236, sm(l.e / .5)))},${Math.round(mix(110, 160, l.e))},.55)` : `0 0 50px 12px rgba(190,200,255,${.28 * lit})`;
   const dk = night || lum(m3(s[0], s[1], .15)) < .24; if (dk !== dark) { dark = dk; $('world').classList.toggle('dk', dk); } $('panel').classList.toggle('low', lum(m3(s[1], b, .6)) < .28);
 }
 
@@ -411,7 +441,7 @@ function tellWidget() {
   if (!PHONE) return; const s = JSON.stringify({ theme: store.theme || 'phone', f: !!store.f, places: PLACES.map(p => ({ key: keyOf(p), name: p.name, lat: p.lat, lon: p.lon, kind: p.kind || 'city' })) });
   if (s !== told) { told = s; PHONE.widgetState(s); }
 }
-const picSig = p => ['2', wKey(p), Math.max(0, ...(p.f?.dep || [0])) >= 1 ? 'snow' : ''].join(), LIGHTS = { day: 12, dusk: 17.6, night: 0 };
+const picSig = p => ['3', wKey(p), Math.max(0, ...(p.f?.dep || [0])) >= 1 ? 'snow' : ''].join(), LIGHTS = { day: 12, dusk: 17.6, night: 0 };
 function pictures() { // one picture per frame, only while nothing moves
   if (!PHONE) return;
   if (!picJob) {
@@ -435,16 +465,25 @@ async function addWidget(p) { // the pictures come first, so the widget looks ri
 }
 function widgetList() { $('wList').replaceChildren(...PLACES.map(p => { const b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span'); n.textContent = p.name; s.textContent = p.me ? 'Your location' : p.sub; b.append(n, s); b.onclick = () => addWidget(p); return b; })); $('wNone').hidden = PLACES.length > 0; }
 // ---------- updates: the Android side finds, checks and installs them ----------
-const UP = window.AndroidBars?.updateState ? AndroidBars : null; let told2 = '';
-window.skyUpdate = () => {
-  if (!UP) return; const s = JSON.parse(UP.updateState()), v = s.ready; $('uAuto').checked = s.auto; $('burger').classList.toggle('new', !!v); $('uGo').disabled = false; $('uGo').textContent = v ? 'Update now' : 'Check now';
-  $('uText').textContent = s.problem === 'failed' ? 'The update could not be installed. Please try again.' : v ? `SkyCast ${v} is ready. ${s.auto && s.alone ? 'It installs by itself after you leave the app.' : s.alone ? '' : 'Your phone will ask you to allow it.'}`
-    : s.problem === 'refused' ? 'The latest release is not signed by the maker of this app, so it was not installed.' : s.problem === 'offline' ? 'Could not check for updates. Please try again later.' : s.checked ? `You have the latest version, ${s.version}.` : `You have version ${s.version}.`;
-  if (v && v !== told2 && !playingIntro && $('menu').hidden && $('toast').hidden) { told2 = v; note(`SkyCast ${v} is ready`, 'Update', () => UP.updateNow()); }
+const UP = window.AndroidBars?.updateState ? AndroidBars : null; let told2 = '', byHand = false;
+function ask(title, text, yes, fn, no, skip) { // a question or a message in the middle of the screen
+  $('askI').src = document.querySelector('#menu img').src; $('askT').textContent = title; $('askP').textContent = text; $('askY').textContent = yes; $('askN').textContent = no || ''; $('askN').hidden = !no; $('ask').hidden = false; $('askY').focus({ preventScroll: true });
+  $('askY').onclick = () => { $('ask').hidden = true; fn?.(); }; $('askN').onclick = ask.close = () => { $('ask').hidden = true; skip?.(); }; if (!no) ask.close = () => { $('ask').hidden = true; };
+}
+function installUpdate() { const s = JSON.parse(UP.updateState()); if (s.allowed) note(`Installing SkyCast ${s.ready}. The app closes when it is done.`); UP.updateNow(); }
+function askUpdate(s) {
+  told2 = s.ready; ask('Update available', `SkyCast ${s.ready} is ready to install. You have ${s.version}. ${s.allowed ? 'Your places and widgets stay.' : 'Android first asks you to allow SkyCast to install apps. Turn that on, then come back here.'}`, 'Update now', installUpdate, 'Later', () => UP.updateLater?.());
+}
+window.skyUpdate = done => { // `done`: the check that someone asked for has finished
+  if (!UP) return; const s = JSON.parse(UP.updateState()), v = s.ready; $('uAuto').checked = s.auto; $('burger').classList.toggle('new', !!v);
+  const bad = { failed: 'The update could not be installed. Please try again.', refused: 'The latest release is not signed by the maker of this app, so it was not installed.', offline: 'Could not check for updates. Check your connection and try again.' }[s.problem];
+  if (!byHand || done) { $('uGo').disabled = false; $('uGo').textContent = v ? 'Update now' : 'Check for updates'; $('uText').textContent = bad && !(v && s.problem === 'offline') ? bad : v ? `SkyCast ${v} is ready to install.` : s.checked ? `You have the latest version, ${s.version}.` : `You have version ${s.version}.`; }
+  if (done && (byHand || s.problem === 'failed')) { byHand = false; if (bad && !(v && s.problem === 'offline')) ask('Update problem', bad, 'OK'); else if (v) askUpdate(s); else ask('You are up to date', `SkyCast ${s.version} is the latest version.`, 'OK'); return; }
+  if (v && !s.waiting && v !== told2 && !playingIntro && !byHand && $('menu').hidden && $('ask').hidden) askUpdate(s);
 };
 function updates() {
   $('uBox').hidden = !UP; if (!UP) return;
-  $('uGo').onclick = () => { if ($('uGo').textContent === 'Update now') { UP.updateNow(); return; } $('uGo').disabled = true; $('uText').textContent = 'Checking for updates'; UP.updateCheck(); };
+  $('uGo').onclick = () => { if ($('uGo').textContent === 'Update now') { installUpdate(); return; } byHand = true; $('uGo').disabled = true; $('uText').textContent = 'Checking for updates'; UP.updateCheck(); };
   $('uAuto').onchange = () => UP.updateAuto($('uAuto').checked);
   const v = JSON.parse(UP.updateState()).version, old = store.ver; store.ver = v; save(); skyUpdate(); setTimeout(() => { if (old && old !== v) note(`Updated to SkyCast ${v}`); else skyUpdate(); }, 5500);
 }
@@ -458,7 +497,7 @@ function step(dt) {
   if (!drag) { spin += vel * dt; vel *= Math.pow(.04, dt); }
 }
 function paint() {
-  if (view === 'world') { const w = wx(cur, cur.H), wet = Math.max(w.rain, w.snow) > .03; soak = soakOf === keyOf(cur) ? mix(soak, +wet, .06) : +wet; soakOf = keyOf(cur); $('say').classList.toggle('wet', wet && mode !== 'wind'); paintSky(w); shoot(w); ui(w); starry(); if (ready) { ren.clear(); render(cur, w, clock, mainBox()); $('gl').style.visibility = 'visible'; } }
+  if (view === 'world') { const w = wx(cur, cur.H), wet = Math.max(w.rain, w.snow) > .03; soak = soakOf === keyOf(cur) ? mix(soak, +wet, .06) : +wet; soakOf = keyOf(cur); $('say').classList.toggle('wet', wet && mode !== 'wind'); paintSky(w); shoot(w); ui(w); starry(); horizonLine(w); if (ready) { ren.clear(); render(cur, w, clock, mainBox()); glow(w); $('gl').style.visibility = 'visible'; } }
   else { // every card owns its picture, so it scrolls with the card; a few are redrawn per frame, in turn
     const fresh = cards(false); $('gl').style.visibility = 'hidden'; if (!ready || hits || moving) return; const busy = performance.now() < quiet; if (busy && !$('menu').hidden) return;
     const near = [...$('cards').children].filter(d => { const r = d.getBoundingClientRect(); return r.bottom > -160 && r.top < innerHeight + 160; }), blank = near.filter(d => !d.firstChild.drawn);
@@ -472,7 +511,7 @@ function drawCard(p, d) { // drawn in the corner of the hidden 3D canvas, then c
   ren.setScissorTest(true); ren.setScissor(0, innerHeight - h, w, h); ren.clear(); render(p, wx(p, nowH(p)), clock, cardBox(w, h)); ren.setScissorTest(false);
   if (c.width !== a || c.height !== b) { c.width = a; c.height = b; } const x = c.getContext('2d'); x.clearRect(0, 0, a, b); x.drawImage(ren.domElement, 0, 0, a, b, 0, 0, a, b); c.drawn = true;
 }
-function loop(t) { const dt = Math.min(.06, (t - T0) / 1000 || 0); T0 = t; if (!window.__hold && !playingIntro) { step(dt); if (!moving && !drag && performance.now() > quiet) { ahead(); pictures(); work(clamp(dt * 1000 * (view === 'world' && worlds[wKey(cur)] ? .3 : .7), 4, 14)); } paint(); } requestAnimationFrame(loop); }
+function loop(t) { const gap = t - T0; if (view === 'world' && glowing && !moving && gap < 400) { slow = slow * .97 + gap * .03; if (slow > 34 && clock - openAt > 6) glowing = false; } const dt = Math.min(.06, (t - T0) / 1000 || 0); T0 = t; if (!window.__hold && !playingIntro) { step(dt); if (!moving && !drag && performance.now() > quiet) { ahead(); pictures(); work(clamp(dt * 1000 * (view === 'world' && worlds[wKey(cur)] ? .3 : .7), 4, 14)); } paint(); } requestAnimationFrame(loop); }
 
 // ---------- controls ----------
 const free = () => { cur.live = false; glide = null; if (playing) setPlay(0); }, fly = (b, now) => { if (playing) setPlay(0); cur.live = false; if (calm) { cur.H = b; cur.live = !!now; } else glide = { a: cur.H, b, k: 0, now, s: .9 + Math.min(2.2, Math.abs(b - cur.H) / 40) }; };
@@ -502,7 +541,7 @@ st.onpointerup = st.onpointercancel = e => { fingers.delete(e.pointerId); drag =
 st.addEventListener('wheel', e => { e.preventDefault(); zoom = clamp(zoom * Math.exp(-e.deltaY * .0015), 1, 3); }, { passive: false });
 
 applyTheme();
-window.tinyBack = () => { if (!intro.hidden) { endIntro(); return true; } if (!$('menu').hidden) { menu(false); return true; } if (!$('look').hidden) { look(false); return true; } if (hits || $('q').value) { clearTimeout(qT); ac?.abort(); $('q').value = ''; results(null); $('q').blur(); return true; } if (view === 'world') { leave(); return true; } return false; };
+window.tinyBack = () => { if (!$('ask').hidden) { ask.close(); return true; } if (!intro.hidden) { endIntro(); return true; } if (!$('menu').hidden) { menu(false); return true; } if (!$('look').hidden) { look(false); return true; } if (hits || $('q').value) { clearTimeout(qT); ac?.abort(); $('q').value = ''; results(null); $('q').blur(); return true; } if (view === 'world') { leave(); return true; } return false; };
 $('places').addEventListener('scroll', () => hush(140), { passive: true });
 let barKey = ''; function bars(v = view) { // tint Android's status and navigation bars
   let s; if (playingIntro) { const q = intro.classList.contains('nite'); s = q ? [[13, 23, 64], [16, 47, 59]] : [[20, 36, 94], [63, 138, 53]]; } /* fixed colours: recolouring the bars makes the scene stutter */ else if (v === 'world') { const q = wx(cur, cur.H); s = [shade(sky(cur, q))[0], horizon(cur, q)]; } else { const c = getComputedStyle($('places')).backgroundColor.match(/\d+/g).slice(0, 3).map(Number); s = [c, c]; }

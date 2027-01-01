@@ -29,7 +29,7 @@ import org.json.JSONObject;
 class Updater {
     static final String RELEASES = "https://github.com/mallula/SkyCast/releases/";
     static final int REGULAR = 11, SOON = 12;
-    private static final long PAUSE = 6 * 3600000L, LIMIT = 80 << 20;
+    private static final long PAUSE = 3600000L, LIMIT = 80 << 20;
     private static String problem = ""; // shown in the menu until the next try
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("update", Context.MODE_PRIVATE); }
@@ -41,7 +41,7 @@ class Updater {
     static String ready(Context c) { String v = prefs(c).getString("ready", ""); return !v.isEmpty() && newer(v, version(c)) && file(c).exists() ? v : ""; }
 
     static String state(Context c) {
-        try { return new JSONObject().put("version", version(c)).put("ready", ready(c)).put("auto", auto(c)).put("alone", alone(c)).put("problem", problem).put("checked", prefs(c).getLong("checked", 0)).toString(); } catch (Exception e) { return "{}"; }
+        try { return new JSONObject().put("version", version(c)).put("ready", ready(c)).put("auto", auto(c)).put("alone", alone(c)).put("allowed", allowed(c)).put("waiting", waiting(c)).put("problem", problem).put("checked", prefs(c).getLong("checked", 0)).toString(); } catch (Exception e) { return "{}"; }
     }
 
     /** 1.10 is newer than 1.9. */
@@ -110,7 +110,11 @@ class Updater {
         } catch (Exception e) { android.util.Log.w("SkyUpdate", e); failed(c); } finally { if (s != null) s.close(); }
     }
 
-    static void failed(Context c) { problem = "failed"; MainActivity.updateChanged(); }
+    /** "Later" was tapped: nothing installs by itself for a day. */
+    static void later(Context c) { prefs(c).edit().putLong("later", System.currentTimeMillis()).apply(); }
+    static boolean waiting(Context c) { return Math.abs(System.currentTimeMillis() - prefs(c).getLong("later", 0)) < 24 * 3600000L; }
+
+    static void failed(Context c) { problem = "failed"; MainActivity.updateChanged(true); }
     /** The new version is in place. */
     static void done(Context c) { file(c).delete(); prefs(c).edit().remove("ready").remove("wanted").apply(); schedule(c); }
 
@@ -122,6 +126,6 @@ class Updater {
     }
     /** The app was left: if an update is waiting and may install by itself, do it in a little while. */
     static void left(Context c) {
-        if (auto(c) && alone(c) && !ready(c).isEmpty()) ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).schedule(new JobInfo.Builder(SOON, new ComponentName(c, UpdateJob.class)).setMinimumLatency(60000).setOverrideDeadline(15 * 60000L).build());
+        if (auto(c) && alone(c) && !waiting(c) && !ready(c).isEmpty()) ((JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).schedule(new JobInfo.Builder(SOON, new ComponentName(c, UpdateJob.class)).setMinimumLatency(60000).setOverrideDeadline(15 * 60000L).build());
     }
 }
