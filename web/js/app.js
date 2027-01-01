@@ -325,7 +325,8 @@ function clouds(W, w, t, box, need, age, az) {
   });
   if (w.rain > .01 || w.snow > .01) pour(W, who, box, ppu);
 }
-function put(id, w) { worlds[id] = w; w.id = id; w.born = clock; w.g.visible = false; scene.add(w.g); const k = Object.keys(worlds).filter(k => k.startsWith('real')); if (k.length > 8) drop(k.sort((a, b) => (worlds[a].seen || 0) - (worlds[b].seen || 0))[0]); return w; }
+function put(id, w) { worlds[id] = w; w.id = id; w.born = w.seen = clock; w.g.visible = false; scene.add(w.g); const k = Object.keys(worlds).filter(k => k.startsWith('real') && k !== id && k !== wKey(cur)); // the city seen longest ago makes room, never the new one or the one on screen
+  if (k.length > 7) drop(k.sort((a, b) => (worlds[a].seen || 0) - (worlds[b].seen || 0))[0]); return w; }
 function drop(id) { const w = worlds[id]; if (!w) return; delete worlds[id]; scene.remove(w.g); w.g.traverse(o => { if (o.isSprite) return; o.geometry?.dispose(); }); w.free?.(); PLACES.forEach(p => { if (wKey(p) === id) { p.mapBusy = null; p.across = 0; } }); }
 function wantMap(p) { const id = wKey(p); if (p.mapBusy === id || worlds[id]) return; p.mapBusy = id; p.mapErr = null; getMap(p).then(m => { if (p.mapBusy === id) p.map = m; }, e => { console.warn('map', e); if (p.mapBusy === id) { p.mapErr = true; cardKey = ''; } }); }
 // Cities are built a few milliseconds per frame, so nothing on screen ever waits for them. Several can be under way; the
