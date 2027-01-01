@@ -357,12 +357,17 @@ function world(p) { // the real place once it is built; a bare island until then
   const k = p.mapErr ? p.kind || 'country' : 'blank', d = p.mapErr ? [k, p.cc, k === 'coast' && Math.abs(p.lat) < 32, window.WORLDS.season(p)].join() : 'blank'; return worlds[d] || put(d, p.mapErr ? window.WORLDS.build[k](p) : window.WORLDS.blank(p));
 }
 function size() { if (!ren) return; ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); ren.setSize(innerWidth, innerHeight, false); ribKey = ''; }
-const C = s => new THREE.Color(s), cNight = C('#6f7fe0'), cDay = C('#fff3dc'), cDusk = C('#ff9a5c'), sDay = C('#dcefff'), sNight = C('#3a478f'), gDay = C('#b39c80'), gNight = C('#2b2550'), clD = C('#ffffff'), clS = C('#9aa6b5'), clN = C('#b3a9b4'), clP = C('#ffc0a4'), tmp = C('#fff');
-let flash = 0; const cGlowD = C('#eaf2ff'), cGlowN = C('#3a4270');
+const C = s => new THREE.Color(s), cNight = C('#7f9bd0'), cDay = C('#fff3dc'), cDusk = C('#ff9a5c'), sDay = C('#dcefff'), sNight = C('#31466f'), gDay = C('#b39c80'), gNight = C('#1d2636'), clD = C('#ffffff'), clS = C('#9aa6b5'), clN = C('#9fa9bd'), clP = C('#ffc0a4'), tmp = C('#fff');
+let flash = 0; const cGlowD = C('#eaf2ff'), cGlowN = C('#3d4f78');
+const dimness = e => 1 - sm((e + .13) / .25); // street lamps come on around sunset
+function lights(w, e) { // how many [homes, shops] have their lights on: on after sunset, few after bedtime, some early risers
+  const c = w.still ? 20 : (w.h + 24) % 24, dark = 1 - sm((e + .2) / .24), dull = sm((w.cloud - .8) / .2) * .22 * (1 - w.snow * .3), s = (a, b) => sm((c - a) / (b - a));
+  const late = c < 12 ? .17 + .35 * s(4.5, 6.5) : 1 - .83 * s(21.5, 24), open = c < 12 ? .06 + .3 * s(5.5, 8) : 1 - .94 * s(21, 23.2); return [Math.max(dark * late, dull), Math.max(dark * open, dull * 1.6)];
+}
 function render(p, w, t, box) {
-  const W = world(p), l = light(w.sh), night = 1 - sm((l.e + .02) / .3), gloom = Math.max(night, sm((w.cloud - .75) / .35) * .55), over = w.cloud;
+  const W = world(p), l = light(w.sh), night = dimness(l.e), gloom = Math.max(night, sm((w.cloud - .75) / .35) * .55), over = w.cloud;
   for (const k in worlds) worlds[k].g.visible = worlds[k] === W;
-  U.uTime.value = t; U.uSnow.value = clamp(w.depth / 14); U.uWet.value = w.wet; U.uNight.value = gloom;
+  U.uTime.value = t; U.uSnow.value = clamp(w.depth / 14); U.uWet.value = w.wet; U.uNight.value = gloom; U.uLit.value.set(...lights(w, l.e));
   const a = (w.dir + 180) * Math.PI / 180, f = clamp(mix(w.wind, w.gust, .35) / 70, 0, 1.15); U.uWind.value.set(Math.sin(a) * f, -Math.cos(a) * f);
   // sun by day, moon by night; both fade out at the horizon so the switch is not visible
   const e = l.e, up = e > 0, ang = (w.sh - 6) / 12 * Math.PI, k = up ? ang : 1.1; sun.position.set(Math.cos(k) * 13, Math.max(.22, Math.sin(k)) * 17, 9);
@@ -415,7 +420,7 @@ function horizonLine(w) {
 // Lit windows and street lamps glow: a tiny copy of the picture, brightened and laid over it. It switches itself off on slow phones.
 let slow = 0, glowing = true;
 function glow(w) {
-  const c = $('glow'), l = light(w.sh), v = moving || calm || !glowing ? 0 : (1 - sm((l.e + .02) / .3)) * .62 + glory(w) * .2; c.style.opacity = v < .04 ? 0 : v; if (v < .04) return;
+  const c = $('glow'), l = light(w.sh), v = moving || calm || !glowing ? 0 : dimness(l.e) * .62 + glory(w) * .2; c.style.opacity = v < .04 ? 0 : v; if (v < .04) return;
   const W = Math.round(innerWidth / 5), H = Math.round(innerHeight / 5); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext('2d'); x.clearRect(0, 0, W, H); x.filter = 'brightness(.68) contrast(2.3) saturate(1.4) blur(1.6px)'; x.drawImage(ren.domElement, 0, 0, W, H);
 }
 let skyKey = '', lit = 1, starAt = 6;
@@ -441,7 +446,7 @@ function tellWidget() {
   if (!PHONE) return; const s = JSON.stringify({ theme: store.theme || 'phone', f: !!store.f, places: PLACES.map(p => ({ key: keyOf(p), name: p.name, lat: p.lat, lon: p.lon, kind: p.kind || 'city' })) });
   if (s !== told) { told = s; PHONE.widgetState(s); }
 }
-const picSig = p => ['3', wKey(p), Math.max(0, ...(p.f?.dep || [0])) >= 1 ? 'snow' : ''].join(), LIGHTS = { day: 12, dusk: 17.6, night: 0 };
+const picSig = p => ['4', wKey(p), Math.max(0, ...(p.f?.dep || [0])) >= 1 ? 'snow' : ''].join(), LIGHTS = { day: 12, dusk: 17.6, night: 0 };
 function pictures() { // one picture per frame, only while nothing moves
   if (!PHONE) return;
   if (!picJob) {

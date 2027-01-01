@@ -25,6 +25,8 @@ Created and published by **Sudheer Mallula** ([@mallula](https://github.com/mall
 - Rain and snow that fall over the whole place from one bank of cloud, with separate drifting clouds in dry weather
 - Fog, dust, thunderstorms, rainbows, seasons and the real moon phase
 - Light mode, dark mode, or the same as the phone
+- Trees that suit the place: neem, rain tree, gulmohar and ashoka inland in warm countries, more coconut palms near the sea. Yards, walls, parked bikes and bare soil are estimated, because the map does not record them
+- Lights that follow the day: windows come on around sunset and most go off at night
 - A sky that follows the place: golden light and sun rays only in a clear low sun, more stars where there are fewer city lights, and hills on the horizon drawn from real land heights
 - Updates itself from this repository's Releases page
 - No account and no API key

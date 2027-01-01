@@ -6,7 +6,7 @@ const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const v = seed /
 const pick = a => a[Math.floor(rnd(a.length))];
 const hash = (x, y, z) => { const s = Math.sin(Math.round(x * 90) * 12.9898 + Math.round(y * 90) * 78.233 + Math.round(z * 90) * 37.719) * 43758.5453; return s - Math.floor(s); };
 
-const U = { uSnow: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uWind: { value: new T.Vector2() }, uTime: { value: 0 }, uGrow: { value: 1 } };
+const U = { uSnow: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uLit: { value: new T.Vector2() }, uWind: { value: new T.Vector2() }, uTime: { value: 0 }, uGrow: { value: 1 } };
 // Opening a place: everything above ground springs up in a wave from the centre
 const GROW = 'float gd=clamp(uGrow*1.75-length(position.xz)*.134,0.,1.)-1.; if(uGrow<1.&&transformed.y>0.) transformed.y*=max(.001,1.+2.1*gd*gd*gd+1.1*gd*gd);';
 const DEPTH = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); DEPTH.onBeforeCompile = s => { s.uniforms.uGrow = U.uGrow; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uGrow;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROW); };
@@ -216,7 +216,7 @@ function details(w, o, kind) {
   // lightning
   const bolts = [0, 1, 2].map(i => { const b = new Bake(); let p = [0, 7, 0]; for (let j = 0; j < 9; j++) { const q = [p[0] + rnd(-.45, .45), p[1] - .72, p[2] + rnd(-.3, .3)]; b.bar(p, q, .045 - j * .003, '#fff'); if (j === 3 || j === 5) b.bar(q, [q[0] + rnd(-1, 1), q[1] - .9, q[2]], .02, '#fff'); p = q; } const m = b.mesh(); m.material = new T.MeshBasicMaterial({ color: '#f3f0ff', transparent: true }); m.castShadow = false; m.visible = false; g.add(m); return m; });
   // birds by day; a balloon when it is clear and calm
-  const birds = sea ? [] : [0, 1, 2, 3, 4].map(() => { const m = part(b => { [-1, 1].forEach(k => b.box(.24, .015, .09, '#39415a', k * .11, 0, 0, { r: [0, 0, k * .5] })); }); m.castShadow = false; g.add(m); return m; });
+  const birds = sea ? [] : [0, 1, 2, 3, 4].map(() => { const m = part(b => { [-1, 1].forEach(k => { const A = [0, 0, .045], B = [0, 0, -.04], C = [k * .13, .07, -.005], D = [k * .25, .03, .05], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([...A, ...B, ...C, ...A, ...C, ...B, ...A, ...C, ...D, ...A, ...D, ...C], 3)); b.add(g, '#39415a'); }); b.box(.03, .025, .15, '#2f364c', 0, -.012, 0); }); m.castShadow = false; g.add(m); return m; });
   let bal; if (kind !== 'city' && !sea) { const cs = kind === 'desert' ? ['#e2466a', '#ffd166'] : ['#ff6b4a', '#fff3dc']; bal = part(b => { const geo = new T.SphereGeometry(.62, 16, 10); b.add(geo, '', 0, 0, 0, { s: [1, 1.12, 1], var: .02, keep: 1, glow: '#7a2a10', th: .3, fn: (x, y) => cs[(Math.floor((y + 1) * 5.2)) & 1] }); b.cyl(.36, .12, .34, 10, cs[0], 0, -.92, 0, { keep: 1 }); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(k => b.bar([k[0] * .1, -.9, k[1] * .1], [k[0] * .1, -1.2, k[1] * .1], .01, '#6b4a33')); b.box(.26, .2, .26, '#9a6a3f', 0, -1.38, 0); }); g.add(bal); }
   let show = 0, on = 0, was = false;
   w.bolts = bolts; w.fx = (t, x, l, az, flash) => {
@@ -225,7 +225,7 @@ function details(w, o, kind) {
     const a = l.e > .08 && x.rain < .25 && x.wet > .22 && x.cloud < .8 ? clamp01((x.wet - .2) / .3) * clamp01((.85 - x.cloud) / .3) * .8 : 0; bow.visible = a > .02; bow.material.uniforms.a.value = a; hub.rotation.y = az;
     if (flash > .9 && !was) on = Math.floor(Math.random() * 3); was = flash > .9; bolts.forEach((b, i) => { b.visible = i === on && flash > .25; b.material.opacity = Math.min(1, flash * 1.4); });
     const fair = !x.still && l.day > .5 && x.rain < .05 && x.snow < .05 && x.dust < .2 && !x.fog;
-    birds.forEach((m, i) => { m.visible = fair && x.wind < 38; const k = t * .22 - i * .1 - (i % 2) * .05, r = 3.6 + (i % 3) * .28; m.position.set(Math.cos(k) * r, 5 + (i % 2) * .22 + Math.sin(t * .4) * .3, Math.sin(k) * r); m.rotation.y = -k; m.scale.set(.7, .15 + Math.sin(t * 7 + i * 1.3) * .95, .7); });
+    birds.forEach((m, i) => { m.visible = fair && x.wind < 38; const k = t * .22 - i * .1 - (i % 2) * .05, r = 3.6 + (i % 3) * .28; m.position.set(Math.cos(k) * r, 5 + (i % 2) * .22 + Math.sin(t * .4) * .3, Math.sin(k) * r); m.rotation.y = -k; m.scale.set(.5, .1 + Math.sin(t * 7 + i * 1.3) * .6, .5); });
     if (bal) { show = fair && x.gust < 30 && x.cloud < .65 ? 1 : 0; bal.visible = !!show; const k = t * .035 + 5.4; bal.position.set(Math.cos(k) * 3.9, 5.1 + Math.sin(t * .3) * .25, Math.sin(k) * 3.9); }
   };
   return w;
