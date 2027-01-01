@@ -176,7 +176,8 @@ function setMode(m) {
 // folds the same scene into the card. Heavy work waits while `moving` is set or until `quiet` has passed.
 const EASE = 'cubic-bezier(.3,.75,.2,1)'; let moving = false, quiet = 0; const hush = ms => { quiet = Math.max(quiet, performance.now() + ms); };
 const hole = r => `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px round 28px)`, FULL = 'inset(0px 0px 0px 0px round 0px)';
-const mainBox = () => { const r = $('stage').getBoundingClientRect(); return { left: Math.max(0, r.left - 40), width: Math.min(innerWidth, r.width + 80), top: r.top, height: r.height, tall: 13.2, main: true }; };
+let soak = 0, soakOf = ''; // 0 when dry, 1 when it rains or snows: the island then steps back a little, to leave open air under the clouds
+const mainBox = () => { const r = $('stage').getBoundingClientRect(), w = Math.min(innerWidth, r.width + 80), l = Math.max(0, r.left - 40); return { left: l + w * .05 * soak, width: w * (1 - .1 * soak), top: r.top + w * .03 * soak, height: r.height, tall: 13.2, main: true }; };
 const cardBox = (w, h) => { const W = Math.min(h * 1.16 * 1.05, w * .56); return { left: w - W - 6, width: W, top: h * .07, height: h, tall: 11.6 }; };
 function perch(r) { // the move that puts the big island exactly over the small one in its card
   const m = mainBox(), c = cardBox(r.width, r.height), size = b => Math.min(b.width / 11.7, b.height / b.tall), k = size(c) / size(m) / zoom;
@@ -285,15 +286,16 @@ function roofs(W) { // how high most buildings near the rim stand
   W.g.traverse(o => { const a = o.isMesh && !W.clouds.includes(o) && o.geometry.attributes.position; if (!a || a.count < 4000) return; for (let i = 0; i < a.count; i += 11) { const r = Math.hypot(a.getX(i), a.getZ(i)); if (r > 3.6 && r < 6 && a.getY(i) > .15) y.push(a.getY(i)); } });
   y.sort((a, b) => a - b); return W.roof = y.length ? Math.min(2.4, y[Math.floor(y.length * .93)]) : .8;
 }
+const words = () => { const g = document.createRange(); g.selectNodeContents($('say')); return g.getBoundingClientRect(); };
 function patches(W, box, need, ppu, wet) { // [centre x, centre y, half width, room to wander], most important first
   const el = W.real ? .56 : .47, D = need / (2 * Math.tan(camera.fov * Math.PI / 360)), h = roofs(W) - 1.3, rim = 5.4;
   const line = box.top + box.height / 2 - (rim * Math.sin(el) + h * Math.cos(el)) / (D + rim * Math.cos(el) - h * Math.sin(el)) * D * ppu, tall = .8; // a cloud is about .8 as high as it is half wide
   if (wet) { // one unbroken bank over the whole island: six clouds along the skyline, five more behind and above them
-    const mid = box.left + box.width / 2, half = Math.min(5.5 * ppu, box.width / 2 - 2), R = half * 2 / 6 * .74, step = (half * 2 - R * 1.7) / 5, say = box.main ? $('say').getBoundingClientRect().bottom + 6 : 0, y = Math.max(say + R * 1.05, line - R * .42), back = Math.max(say + R * .5, y - R * .5);
-    return [...Array(11)].map((_, i) => { const n = [5, 0, 3, 4, 1, 2][i]; return i < 6 ? [mid + step * (n - 2.5), y + (n % 2 ? -.07 : .05) * R, R * (n % 2 ? 1.06 : .96), R * .1] /* each cloud goes to the nearest place, never across the words */ : [mid + step * (i - 8), back - (i % 2) * R * .06, R * .92, R * .1]; });
+    const mid = box.left + box.width / 2, half = Math.min(5.5 * ppu, box.width / 2 - 2), R = half * 2 / 6 * .74, step = (half * 2 - R * 1.7) / 5, say = box.main ? words().bottom + 8 : 4, air = 1.9 * ppu, flat = Math.min(1, Math.max(.6, (line - air - say) / (R * 1.5))), y = Math.max(say + R * 1.05 * flat, line - air - R * .42 * flat), back = y - R * .5 * flat; // `air` is the gap above the roofs; with little room the bank gets flatter, not lower
+    return [...Array(11)].map((_, i) => { const n = [5, 0, 3, 4, 1, 2][i]; return i < 6 ? [mid + step * (n - 2.5), y + (n % 2 ? -.07 : .05) * R * flat, R * (n % 2 ? 1.06 : .96), R * .1, flat] /* each cloud goes to the nearest place, never across the words */ : [mid + step * (i - 8), back - (i % 2) * R * .06 * flat, R * .92, R * .1, flat]; });
   }
   if (!box.main) { const l = box.left + 8, r = box.left + box.width - 42, n = 3, k = (r - l) / n, R = Math.min(k * .4, 1.15 * ppu); return [1, 2, 0].map(i => [l + k * (i + .5), Math.max(R * .8 + 5, Math.min(line - R * .45, 12 + R * .8 + (i % 2) * R * .7)), R, k / 2 - R - 1]); }
-  const q = $('say').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents($('say')); const tx = Math.max(150, g.getBoundingClientRect().right) + 16, ty = q.bottom + 12, top = (mode === 'wind' ? $('dial').getBoundingClientRect().bottom : $('back').getBoundingClientRect().top) + 8, end = innerWidth - 12, low = line - 12;
+  const q = $('say').getBoundingClientRect(), tx = Math.max(150, words().right) + 16, ty = q.bottom + 12, top = (mode === 'wind' ? $('dial').getBoundingClientRect().bottom : $('back').getBoundingClientRect().top) + 8, end = innerWidth - 12, low = line - 12;
   const wide = end - tx, high = low - top, rows = high > 225 ? 3 : high > 130 ? 2 : high > 45 ? 1 : 0, row = high / Math.max(1, rows), big = Math.min(wide * .4, row / tall * .42, 58);
   const column = [...Array(rows)].map((_, i) => { const R = big * [1, .8, .92][i]; return [(tx + end) / 2, top + row * (i + .5), R, wide / 2 - R]; });
   const R = Math.min((low - ty) / tall * .5, 50), left = R > 17 ? [14 + R + 6, low - R * tall * .5, R, 6] : null, a = left && left[0] + R + 26, r = left && Math.min(R * .7, (tx - 12 - a) / 2), small = r > 15 ? [a + r, low - R * tall * .75, r, 3] : null;
@@ -314,10 +316,10 @@ function clouds(W, w, t, box, need, age, az) {
   const dist = need / (2 * Math.tan(camera.fov * Math.PI / 360)) / (box.main ? zoom : 1), F = dist - 8, dir = camera.getWorldDirection(new THREE.Vector3()), wet = Math.max(w.rain, w.snow) > .03, at = patches(W, box, need, ppu, wet), cover = w.cloud;
   W.clouds.forEach((c, i) => {
     const u = c.userData, o = u[who] ??= { a: 0 }, s = at[i], gap = t - (o.t ?? t), ease = o.x == null || gap > .5 ? 1 : .06; o.dt = Math.min(.25, Math.max(0, gap)); o.t = t;
-    if (s) { const x = s[0] + s[3] * Math.sin(W.drift + i * 2.4); o.x = mix(o.x ?? x, x, ease); o.y = mix(o.y ?? s[1], s[1], ease); o.R = mix(o.R ?? s[2], s[2], ease); }
+    if (s) { const x = s[0] + s[3] * Math.sin(W.drift + i * 2.4); o.x = mix(o.x ?? x, x, ease); o.y = mix(o.y ?? s[1], s[1], ease); o.R = mix(o.R ?? s[2], s[2], ease); o.flat = mix(o.flat ?? s[4] ?? 1, s[4] ?? 1, ease); }
     const want = s ? 1 : 0; o.a = ease === 1 || Math.abs(o.a - want) < .004 ? want : mix(o.a, want, .07); // eased, never a pop
     const a = o.now = o.a * sm((cover * 1.15 - u.th + .1) / .22) * (box.main ? sm((age - .9) / .9) : 1); c.visible = a > .015; if (!c.visible) return; const size = o.R / 1.3 / ppu;
-    v.set(o.x / sw * 2 - 1, 1 - o.y / sh * 2, .5).unproject(camera).sub(camera.position).normalize(); c.position.copy(camera.position).addScaledVector(v, F / v.dot(dir)); c.scale.setScalar(size * F / dist / (box.main ? zoom : 1)); c.rotation.y = az + Math.sin(u.a) * .3; c.material.opacity = a; c.solid.visible = a < .99; c.veil.material.opacity = a * .34; c.veil.material.color.copy(c.material.color); c.veil.material.emissive.copy(c.material.emissive); c.veil.material.emissiveIntensity = c.material.emissiveIntensity;
+    v.set(o.x / sw * 2 - 1, 1 - o.y / sh * 2, .5).unproject(camera).sub(camera.position).normalize(); c.position.copy(camera.position).addScaledVector(v, F / v.dot(dir)); c.scale.setScalar(size * F / dist / (box.main ? zoom : 1)); c.scale.y *= o.flat; c.rotation.y = az + Math.sin(u.a) * .3; c.material.opacity = a; c.solid.visible = a < .99; c.veil.material.opacity = a * .34; c.veil.material.color.copy(c.material.color); c.veil.material.emissive.copy(c.material.emissive); c.veil.material.emissiveIntensity = c.material.emissiveIntensity;
   });
   if (w.rain > .01 || w.snow > .01) pour(W, who, box, ppu);
 }
@@ -456,7 +458,7 @@ function step(dt) {
   if (!drag) { spin += vel * dt; vel *= Math.pow(.04, dt); }
 }
 function paint() {
-  if (view === 'world') { const w = wx(cur, cur.H); paintSky(w); shoot(w); ui(w); starry(); if (ready) { ren.clear(); render(cur, w, clock, mainBox()); $('gl').style.visibility = 'visible'; } }
+  if (view === 'world') { const w = wx(cur, cur.H), wet = Math.max(w.rain, w.snow) > .03; soak = soakOf === keyOf(cur) ? mix(soak, +wet, .06) : +wet; soakOf = keyOf(cur); $('say').classList.toggle('wet', wet && mode !== 'wind'); paintSky(w); shoot(w); ui(w); starry(); if (ready) { ren.clear(); render(cur, w, clock, mainBox()); $('gl').style.visibility = 'visible'; } }
   else { // every card owns its picture, so it scrolls with the card; a few are redrawn per frame, in turn
     const fresh = cards(false); $('gl').style.visibility = 'hidden'; if (!ready || hits || moving) return; const busy = performance.now() < quiet; if (busy && !$('menu').hidden) return;
     const near = [...$('cards').children].filter(d => { const r = d.getBoundingClientRect(); return r.bottom > -160 && r.top < innerHeight + 160; }), blank = near.filter(d => !d.firstChild.drawn);
