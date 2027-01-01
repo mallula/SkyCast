@@ -6,34 +6,48 @@ A live weather app for Android. Each place is a small floating 3D model of its r
 
 Created and published by **Sudheer Mallula** ([@mallula](https://github.com/mallula)).
 
-| Day | Rain | Night |
+| Day | Golden hour | Rain |
 |---|---|---|
-| ![Kukatpally by day](docs/day.jpg) | ![Rain over the whole island](docs/rain.jpg) | ![City at night](docs/night.jpg) |
+| ![A city island by day](docs/day.jpg) | ![Sun rays and warm light before sunset](docs/golden.jpg) | ![Rain over the whole island from one bank of cloud](docs/rain.jpg) |
 
-| Another city | Home screen widget | Menu |
+| Night | Home screen widget | Update message |
 |---|---|---|
-| ![Tokyo](docs/tokyo.jpg) | ![Two SkyCast widgets on a home screen](docs/widget.jpg) | ![Menu](docs/menu.jpg) |
+| ![Street lamps and lit windows at night](docs/night.jpg) | ![Two SkyCast widgets on a home screen](docs/widget.jpg) | ![Update available, with Later and Update now](docs/update.jpg) |
 
-*The rain and night pictures use test map data and simulated weather. The others show live data.*
+*The five app screens show version 1.22 with test map data and simulated weather, so the streets are not the real Kukatpally. The widget picture shows live data in an earlier version.*
 
 ## Features
 
+**Weather**
+
 - Opens on your current location, with search for any other city or town
-- Home screen widget with live weather over the same island, refreshed about every half hour. Add one per place, and resize it
-- Real streets, building outlines, water and parks around each place, with hills in their true direction
 - Drag through the day, step through the week, or check the wind
 - Rain and snow that fall over the whole place from one bank of cloud, with separate drifting clouds in dry weather
 - Fog, dust, thunderstorms, rainbows, seasons and the real moon phase
+
+**The place**
+
+- Real streets, building outlines, water and parks, with hills in their true direction
+- Trees that suit the place: neem, rain tree, gulmohar and ashoka inland in warm countries, more coconut palms near the sea
+- Ground that follows the last 45 days of rain and evaporation: straw-coloured after dry weeks, green after rain, with puddles while it is wet
+- Yards, parapets, washing lines, parking under flats, and shop shutters that open and close
+
+**Light and sky**
+
+- Golden light and sun rays only when the sun is low and the sky is clear
+- Windows that come on around sunset and mostly go off at night
+- More stars where there are fewer city lights, and a horizon drawn from real land heights
+
+**The app**
+
+- Home screen widget with live weather over the same island, refreshed about every half hour. Add one per place, and resize it
 - Light mode, dark mode, or the same as the phone
-- Trees that suit the place: neem, rain tree, gulmohar and ashoka inland in warm countries, more coconut palms near the sea. Yards, walls, parked bikes and bare soil are estimated, because the map does not record them
-- Ground that follows the weather: straw-coloured after dry weeks, green after rain, with puddles while it is wet (rain and evaporation of the last 45 days from Open-Meteo)
-- Parapets, stair rooms, washing lines, parking under flats and shop shutters that open and close. Where the map has no building height, it is estimated from plot size and the mapped heights nearby
-- Lights that follow the day: windows come on around sunset and most go off at night
-- A sky that follows the place: golden light and sun rays only in a clear low sun, more stars where there are fewer city lights, and hills on the horizon drawn from real land heights
 - Updates itself from this repository's Releases page
 - No account and no API key
 
-Building heights that the map lacks, houses marked "estimated", trees, traffic and people are illustrative.
+### What is real and what is estimated
+
+Streets, building outlines, water, parks and land heights come from open data. Where the map has no building height, SkyCast estimates it from plot size, nearby main roads and the mapped heights around it. Houses marked "estimated", trees, yards, walls, building details, parked vehicles, traffic and people are illustrative.
 
 ## Install
 
