@@ -11,7 +11,7 @@ let store = {}; try { store = JSON.parse(localStorage.tinyLive || '{}'); } catch
 const PLACES = (store.places?.length ? store.places : START).map(p => ({ ...p, live: true, ...(store.v === 2 ? {} : { kind: null, at: 0 }) })); store.v = 2; // islands used to be picked by hand
 const keyOf = p => p.me ? 'me' : p.lat.toFixed(2) + ',' + p.lon.toFixed(2);
 function save() {
-  store.places = PLACES.map(({ name, sub, lat, lon, cc, pop, kind, f, at, me, area }) => ({ name, sub, lat, lon, cc, pop, kind, f, at, me, area }));
+  store.places = PLACES.map(({ name, sub, lat, lon, cc, pop, kind, f, at, me, area, past }) => ({ name, sub, lat, lon, cc, pop, kind, f, at, me, area, past }));
   try { localStorage.tinyLive = JSON.stringify(store); } catch { } tellWidget();
 }
 async function get(url, q, signal) {
@@ -22,10 +22,12 @@ async function load(p) {
   if (p.busy) return; p.busy = true; p.err = null;
   const at = { latitude: p.lat.toFixed(4), longitude: p.lon.toFixed(4), timezone: 'auto', forecast_days: 7 };
   try {
-    const [j, air, sea] = await Promise.all([
+    const [j, air, sea, old] = await Promise.all([
       get(API.wx, { ...at, current: 'temperature_2m,wind_speed_10m,wind_gusts_10m,cloud_cover,rain,showers,snowfall', hourly: 'temperature_2m,relative_humidity_2m,rain,showers,snowfall,snow_depth,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m', daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset,daylight_duration,rain_sum,showers_sum,snowfall_sum' }),
       get(API.air, { ...at, hourly: 'dust', forecast_days: 5 }).catch(() => null), // dust is a bonus: carry on without it
-      p.kind ? null : get(API.sea, { latitude: at.latitude, longitude: at.longitude, current: 'wave_height' }).catch(() => null)]);
+      p.kind ? null : get(API.sea, { latitude: at.latitude, longitude: at.longitude, current: 'wave_height' }).catch(() => null),
+      p.past && Date.now() - p.past.at < 432e5 ? null : get(API.wx, { latitude: at.latitude, longitude: at.longitude, timezone: 'auto', past_days: 45, forecast_days: 1, daily: 'precipitation_sum,et0_fao_evapotranspiration' }).catch(() => null)]); // the last weeks decide how green the ground is
+    if (old?.daily?.et0_fao_evapotranspiration) { const r = old.daily.precipitation_sum, e = old.daily.et0_fao_evapotranspiration; let R = 0, E = 0; r.forEach((v, i) => { const k = Math.exp((i - r.length) / 20); if (v != null && e[i] != null) { R += v * k; E += e[i] * k; } }); if (E) p.past = { at: Date.now(), green: +sm((R / E - .08) / .7).toFixed(2) }; }
     const h = j.hourly, d = j.daily, n = a => { let l = 0; return (a || []).map(v => l = v ?? l); }, sum = (a, b) => a.map((v, i) => +(((v || 0) + (b[i] || 0)).toFixed(2))), hrs = s => +s.slice(11, 13) + s.slice(14, 16) / 60, c = j.current, rate = 3600 / (c.interval || 900);
     p.f = { off: j.utc_offset_seconds, d0: d.time[0], t: n(h.temperature_2m), r: sum(h.rain, h.showers), s: n(h.snowfall), dep: n(h.snow_depth).map(v => +(v * 100).toFixed(1)), co: n(h.weather_code), cl: n(h.cloud_cover), wi: n(h.wind_speed_10m), gu: n(h.wind_gusts_10m), di: n(h.wind_direction_10m), du: n(air?.hourly?.dust),
       up: d.sunrise.map(hrs), dn: d.sunset.map(hrs), len: d.daylight_duration, hi: d.temperature_2m_max, lo: d.temperature_2m_min, rs: sum(d.rain_sum, d.showers_sum), ss: n(d.snowfall_sum),
@@ -362,12 +364,12 @@ let flash = 0; const cGlowD = C('#eaf2ff'), cGlowN = C('#3d4f78');
 const dimness = e => 1 - sm((e + .13) / .25); // street lamps come on around sunset
 function lights(w, e) { // how many [homes, shops] have their lights on: on after sunset, few after bedtime, some early risers
   const c = w.still ? 20 : (w.h + 24) % 24, dark = 1 - sm((e + .2) / .24), dull = sm((w.cloud - .8) / .2) * .22 * (1 - w.snow * .3), s = (a, b) => sm((c - a) / (b - a));
-  const late = c < 12 ? .17 + .35 * s(4.5, 6.5) : 1 - .83 * s(21.5, 24), open = c < 12 ? .06 + .3 * s(5.5, 8) : 1 - .94 * s(21, 23.2); return [Math.max(dark * late, dull), Math.max(dark * open, dull * 1.6)];
+  const late = c < 12 ? .17 + .35 * s(4.5, 6.5) : 1 - .83 * s(21.5, 24), open = c < 12 ? .06 + .3 * s(5.5, 8) : 1 - .94 * s(21, 23.2); return [Math.max(dark * late, dull), Math.max(dark * open, dull * 1.6), Math.max(.07, s(7.5, 10.5) * (1 - s(20.5, 23)))]; // third: shops whose shutters are up
 }
 function render(p, w, t, box) {
   const W = world(p), l = light(w.sh), night = dimness(l.e), gloom = Math.max(night, sm((w.cloud - .75) / .35) * .55), over = w.cloud;
   for (const k in worlds) worlds[k].g.visible = worlds[k] === W;
-  U.uTime.value = t; U.uSnow.value = clamp(w.depth / 14); U.uWet.value = w.wet; U.uNight.value = gloom; U.uLit.value.set(...lights(w, l.e));
+  U.uTime.value = t; U.uSnow.value = clamp(w.depth / 14); U.uWet.value = w.wet; U.uNight.value = gloom; U.uLit.value.set(...lights(w, l.e)); U.uLush.value = p.past?.green ?? .6; { const k = sky(p, w); U.uSky.value.setRGB(...m3(k[0], k[1], .5).map(v => v / 255), THREE.SRGBColorSpace); }
   const a = (w.dir + 180) * Math.PI / 180, f = clamp(mix(w.wind, w.gust, .35) / 70, 0, 1.15); U.uWind.value.set(Math.sin(a) * f, -Math.cos(a) * f);
   // sun by day, moon by night; both fade out at the horizon so the switch is not visible
   const e = l.e, up = e > 0, ang = (w.sh - 6) / 12 * Math.PI, k = up ? ang : 1.1; sun.position.set(Math.cos(k) * 13, Math.max(.22, Math.sin(k)) * 17, 9);
@@ -446,7 +448,7 @@ function tellWidget() {
   if (!PHONE) return; const s = JSON.stringify({ theme: store.theme || 'phone', f: !!store.f, places: PLACES.map(p => ({ key: keyOf(p), name: p.name, lat: p.lat, lon: p.lon, kind: p.kind || 'city' })) });
   if (s !== told) { told = s; PHONE.widgetState(s); }
 }
-const picSig = p => ['4', wKey(p), Math.max(0, ...(p.f?.dep || [0])) >= 1 ? 'snow' : ''].join(), LIGHTS = { day: 12, dusk: 17.6, night: 0 };
+const picSig = p => ['5', Math.round((p.past?.green ?? .6) * 4), wKey(p), Math.max(0, ...(p.f?.dep || [0])) >= 1 ? 'snow' : ''].join(), LIGHTS = { day: 12, dusk: 17.6, night: 0 };
 function pictures() { // one picture per frame, only while nothing moves
   if (!PHONE) return;
   if (!picJob) {

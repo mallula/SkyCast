@@ -26,6 +26,8 @@ Created and published by **Sudheer Mallula** ([@mallula](https://github.com/mall
 - Fog, dust, thunderstorms, rainbows, seasons and the real moon phase
 - Light mode, dark mode, or the same as the phone
 - Trees that suit the place: neem, rain tree, gulmohar and ashoka inland in warm countries, more coconut palms near the sea. Yards, walls, parked bikes and bare soil are estimated, because the map does not record them
+- Ground that follows the weather: straw-coloured after dry weeks, green after rain, with puddles while it is wet (rain and evaporation of the last 45 days from Open-Meteo)
+- Parapets, stair rooms, washing lines, parking under flats and shop shutters that open and close. Where the map has no building height, it is estimated from plot size and the mapped heights nearby
 - Lights that follow the day: windows come on around sunset and most go off at night
 - A sky that follows the place: golden light and sun rays only in a clear low sun, more stars where there are fewer city lights, and hills on the horizon drawn from real land heights
 - Updates itself from this repository's Releases page

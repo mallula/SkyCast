@@ -6,7 +6,7 @@ const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const v = seed /
 const pick = a => a[Math.floor(rnd(a.length))];
 const hash = (x, y, z) => { const s = Math.sin(Math.round(x * 90) * 12.9898 + Math.round(y * 90) * 78.233 + Math.round(z * 90) * 37.719) * 43758.5453; return s - Math.floor(s); };
 
-const U = { uSnow: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uLit: { value: new T.Vector2() }, uWind: { value: new T.Vector2() }, uTime: { value: 0 }, uGrow: { value: 1 } };
+const U = { uSnow: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uLit: { value: new T.Vector3() }, uLush: { value: .6 }, uSky: { value: new T.Color('#9cc') }, uWind: { value: new T.Vector2() }, uTime: { value: 0 }, uGrow: { value: 1 } };
 // Opening a place: everything above ground springs up in a wave from the centre
 const GROW = 'float gd=clamp(uGrow*1.75-length(position.xz)*.134,0.,1.)-1.; if(uGrow<1.&&transformed.y>0.) transformed.y*=max(.001,1.+2.1*gd*gd*gd+1.1*gd*gd);';
 const DEPTH = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); DEPTH.onBeforeCompile = s => { s.uniforms.uGrow = U.uGrow; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uGrow;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GROW); };
